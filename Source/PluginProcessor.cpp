@@ -85,6 +85,15 @@ void QuicksilverProcessor::setStateInformation (const void* data, int sizeInByte
             const juce::String name = tree.getProperty ("presetName", "Init").toString();
             const int idx = (int) tree.getProperty ("presetFactoryIndex", -1);
             apvts.replaceState (tree);
+            // Discrete parameters can hold an unsnapped normalised value (e.g. a switch at 0.87) that
+            // maps to the same stored state, in which case replaceState leaves them untouched.
+            // Push the restored values through explicitly so host-visible values match the state.
+            for (auto* p : getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                {
+                    const float want = rp->convertTo0to1 (apvts.getRawParameterValue (rp->getParameterID())->load());
+                    if (std::abs (want - rp->getValue()) > 1.0e-6f) rp->setValueNotifyingHost (want);
+                }
             presets.setCurrentName (name, idx);
         }
     }
