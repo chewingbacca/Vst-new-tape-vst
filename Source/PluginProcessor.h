@@ -1,30 +1,53 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Params.h"
+#include "Presets.h"
+#include "dsp/Engine.h"
 
 class QuicksilverProcessor final : public juce::AudioProcessor
 {
 public:
     QuicksilverProcessor();
-    void prepareToPlay (double, int) override {}
+    ~QuicksilverProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
-    {
-        return l.getMainInputChannelSet() == l.getMainOutputChannelSet()
-            && l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
-    }
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
-    juce::AudioProcessorEditor* createEditor() override { return new juce::GenericAudioProcessorEditor (*this); }
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void reset() override;
+
+    juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
+
     const juce::String getName() const override { return "Quicksilver"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    double getTailLengthSeconds() const override { return 12.0; }
+
+    int getNumPrograms() override;
+    int getCurrentProgram() override;
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    //==============================================================================
+    juce::AudioProcessorValueTreeState apvts;
+    qs::PresetManager presets;
+
+    qs::VizState& getViz() noexcept { return engine.viz; }
+    qs::Engine& getEngine() noexcept { return engine; }
+
+    /// Editor size persisted with the session.
+    std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
+
+private:
+    qs::Engine engine;
+    qs::ParamReader reader;
+    qs::EngineParams engineParams;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (QuicksilverProcessor)
 };

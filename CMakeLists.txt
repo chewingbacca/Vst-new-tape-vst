@@ -69,15 +69,18 @@ target_link_libraries(Quicksilver
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+        juce::juce_recommended_config_flags)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(Quicksilver PUBLIC -fno-math-errno -fno-trapping-math)
+    target_compile_options(Quicksilver PUBLIC -fno-math-errno -fno-trapping-math -Wall -Wextra)
 endif()
 
 if(QS_BUILD_TOOLS)
     enable_testing()
     add_subdirectory(tests)
     add_subdirectory(tools)
+endif()
+
+if(QS_BUILD_TOOLS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tools/ui_snapshot/CMakeLists.txt)
+    add_subdirectory(tools/ui_snapshot)
 endif()
