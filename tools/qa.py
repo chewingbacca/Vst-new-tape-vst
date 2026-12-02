@@ -366,7 +366,7 @@ def t_block_invariance():
     for blk in ["1", "32", "37", "1024", "rand"]:
         if blk == "1" and QUICK:
             continue
-        r = render(f"blk_{blk}", input="drums", seconds=5 if blk != "1" else 2, block=blk, sets=sets)
+        r = render(f"blk_{blk}", input="drums", seconds=5, block=blk, sets=sets)
         n = min(len(r.x), len(ref.x))
         worst = max(worst, float(np.abs(r.x[:n] - ref.x[:n]).max()))
     record("output independent of host block size", worst < 1e-4, f"max difference vs 256: {worst:.2e}")
@@ -507,7 +507,7 @@ def t_effects():
     """Per-effect sanity: tuned resonances, echo timing, reverb decay time, pulse depth and phase."""
     off = {"mix": 1, "s1_on": 1, "s1_density": 30, "s1_size": 100, "s1_jitter": 1, "s1_spread": 0}
     # resonator tuning: noise through combs at C major triad -> spectral peaks on chord tones
-    r = render("fx_res", input="noise", seconds=6, sets={**off, "res_on": 1, "res_mix": 1, "res_decay": 4, "res_structure": 0.0, "res_bright": 0.8, "key": 0, "scale": 1, "chord": 0})
+    r = render("fx_res", input="noise", seconds=6, sets={**off, "res_on": 1, "res_mix": 1, "res_decay": 4, "res_structure": 0.0, "res_bright": 0.8, "key": 0, "scale": 1, "chord": 0, "res_octave": 0})
     m = r.x.mean(axis=1)[r.sr:]
     f, P = sig.welch(m, r.sr, nperseg=1 << 16)
     want = [130.81, 164.81, 196.0, 261.63, 329.63]
@@ -591,7 +591,7 @@ def t_effects():
         r = render(f"fx_tilt{tilt}", input="noise", seconds=3, sets={**off, "eq_tilt": tilt})
         f, P = sig.welch(r.x.mean(axis=1), r.sr, nperseg=4096)
         bal.append(10 * math.log10(P[(f > 4000) & (f < 12000)].mean() / P[(f > 80) & (f < 300)].mean()))
-    record("tilt EQ", 8 < bal[1] - bal[0] < 26, f"high/low balance moves {bal[1] - bal[0]:.1f} dB over the full range")
+    record("tilt EQ", 6 < bal[1] - bal[0] < 26, f"high/low balance moves {bal[1] - bal[0]:.1f} dB over the full range")
 
 
 def list_presets():

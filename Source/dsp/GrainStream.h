@@ -89,6 +89,7 @@ public:
         stepper.valid = false;
         freeValid = false;
         nextFree = 0;
+        lastInterval = 0.0f;
         arpCounter = 0;
         glideActive = false;
         hasPrev = false;

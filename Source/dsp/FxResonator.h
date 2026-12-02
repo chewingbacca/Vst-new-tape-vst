@@ -23,6 +23,7 @@ struct WetRamp
     float next() noexcept { cur += step; return cur; }
     float nextFeed() noexcept { feed = std::min (1.0f, feed + feedStep); return feed * feed * (3.0f - 2.0f * feed); }
     void finish (float target) noexcept { cur = target; }
+    void reset() noexcept { cur = step = feed = 0.0f; idle = true; }
 };
 
 class Resonator
@@ -39,6 +40,9 @@ public:
                 comb[v][c].prepare ((int) (sr / 24.0f) + 16);
         freqSmooth.fill (0.0f);
         wet.prepare (sr);
+        envAtt = 1.0f - std::exp (-1.0f / (0.005f * sr));
+        envRel = 1.0f - std::exp (-1.0f / (0.2f * sr));
+        compCoef = 1.0f - std::exp (-1.0f / (0.004f * sr));
         reset();
     }
 
@@ -49,6 +53,7 @@ public:
         for (auto& v : mx) v.fill (0.0f);
         for (auto& v : my) v.fill (0.0f);
         dcL.reset(); dcR.reset();
+        env = 0.0f; compGain = 1.0f;
     }
 
     void setTuning (int key, const ChordTones& chord, int octave) noexcept
@@ -84,8 +89,20 @@ public:
         float mix = 0.3f, decay = 1.5f, bright = 0.6f, structure = 0.3f;
     };
 
+    struct Ping { float semis, amp; int offset; };
+
+    /// Full state reset (also forgets smoothed tuning and the bypass ramp).
+    void hardReset() noexcept
+    {
+        reset();
+        freqSmooth.fill (0.0f);
+        wet.reset();
+    }
+
     /// In-place. `wetTarget` is the mix after bypass handling (0 when off).
-    void process (float* l, float* r, int n, float wetTarget, const Settings& st) noexcept
+    /// Pings are applied at their sample offsets, so results do not depend on chunking.
+    void process (float* l, float* r, int n, float wetTarget, const Settings& st,
+                  const Ping* pings = nullptr, int numPings = 0) noexcept
     {
         if (! wet.begin (wetTarget, n))
         {
@@ -98,8 +115,14 @@ public:
         const float combAmt = std::cos (st.structure * kPi * 0.5f);
         const float modalAmt = std::sin (st.structure * kPi * 0.5f);
 
+        uint64_t pingMask = 0;
+        for (int k = 0; k < numPings; ++k) pingMask |= 1ull << (unsigned) clampv (pings[k].offset, 0, 63);
+
         for (int i = 0; i < n; ++i)
         {
+            if (pingMask & (1ull << (unsigned) i))
+                for (int k = 0; k < numPings; ++k)
+                    if (clampv (pings[k].offset, 0, 63) == i) ping (pings[k].semis, pings[k].amp);
             const float fg = wet.nextFeed();
             const float inL = l[i], inR = r[i];
             const float xL = inL * fg, xR = inR * fg;
@@ -132,8 +155,17 @@ public:
                 mR += sum * panR[v];
             }
             const float w = wet.next();
-            const float outL = dcL.process (cL * combAmt + mL * modalAmt);
-            const float outR = dcR.process (cR * combAmt + mR * modalAmt);
+            float outL = dcL.process (cL * combAmt + mL * modalAmt);
+            float outR = dcR.process (cR * combAmt + mR * modalAmt);
+            // Levelling: resonators ring far louder on in-tune material than on noise, so the wet
+            // signal goes through a gentle 3:1 compressor (feed-forward, smoothed gain) with make-up.
+            const float mag = std::max (std::abs (outL), std::abs (outR));
+            env += (mag > env ? envAtt : envRel) * (mag - env);
+            const float over = env * (1.0f / kThresh);
+            const float want = over > 1.0f ? 1.0f / std::cbrt (over * over) : 1.0f;   // over^(-2/3)
+            compGain += compCoef * (want - compGain);
+            outL *= compGain * kMakeup;
+            outR *= compGain * kMakeup;
             l[i] = inL + w * (outL - inL);
             r[i] = inR + w * (outR - inR);
         }
@@ -149,8 +181,6 @@ private:
         static constexpr float ratios[kPartials] = { 1.0f, 2.756f, 5.404f };
         static constexpr float gains[kPartials] = { 1.0f, 0.5f, 0.28f };
         static constexpr float pans[kVoices] = { 0.0f, -0.7f, 0.7f, -0.35f, 0.35f };
-        dcL.setCutoff (20.0f, sr);
-        dcR.setCutoff (20.0f, sr);
 
         for (int v = 0; v < kVoices; ++v)
         {
@@ -167,6 +197,7 @@ private:
             damp[v][0].setCutoff (cutoff, sr);
             damp[v][1].setCutoff (cutoff, sr);
 
+            if (v == 0) { dcL.setCutoff (f * 0.6f, sr); dcR.setCutoff (f * 0.6f, sr); }   // no boom below the lowest voice
             const float th = (pans[v] + 1.0f) * kPi * 0.25f;
             panL[v] = std::cos (th);
             panR[v] = std::sin (th);
@@ -181,7 +212,7 @@ private:
                 ms[v][p] = rho * std::sin (w);
                 const float tilt = lerp (0.35f, 1.0f, st.bright);
                 partialGain[v][p] = audible ? gains[p] * (p == 0 ? 1.0f : tilt) : 0.0f;
-                modalIn[v][p] = partialGain[v][p] * (1.0f - rho) * 6.0f;
+                modalIn[v][p] = partialGain[v][p] * std::sqrt (1.0f - rho * rho) * 0.6f;   // noise-normalised, like the combs
             }
         }
     }
@@ -197,6 +228,8 @@ private:
     float fb[kVoices] {}, combIn[kVoices] {}, panL[kVoices] {}, panR[kVoices] {};
     std::array<std::array<float, kPartials>, kVoices> mx {}, my {};
     float mc[kVoices][kPartials] {}, ms[kVoices][kPartials] {}, modalIn[kVoices][kPartials] {}, partialGain[kVoices][kPartials] {};
+    static constexpr float kThresh = 0.03f, kMakeup = 3.5f;
+    float env = 0.0f, compGain = 1.0f, envAtt = 0.0f, envRel = 0.0f, compCoef = 0.0f;
     WetRamp wet;
 };
 

@@ -38,6 +38,14 @@ public:
         for (auto& d : line) d.clear();
         hp[0].reset(); hp[1].reset();
     }
+    void hardReset() noexcept
+    {
+        reset();
+        for (int c = 0; c < 2; ++c)
+            for (int t = 0; t < 3; ++t)
+                lfo[c][t].setPhase (kTwoPi * ((float) t / 3.0f) + (c == 1 ? kPi * 0.5f : 0.0f));
+        wet.reset();
+    }
 
     void process (float* l, float* r, int n, float wetTarget, float rateHz, float depth) noexcept
     {
@@ -103,6 +111,7 @@ public:
         for (auto& f : hp) f.reset();
         for (auto& f : lp) f.reset();
     }
+    void hardReset() noexcept { reset(); timeSmooth = timeSmooth1 = 0.0f; wet.reset(); }
 
     /// delaySamples: one echo interval. width 0 = mono echoes, 1 = full ping-pong.
     void process (float* l, float* r, int n, float wetTarget, float delaySamples, float feedback, float tone, float width) noexcept
@@ -190,6 +199,16 @@ public:
         for (auto& f : shLp) f.reset();
         shL = shR = 0.0f;
         shPhase = 0.0f;
+    }
+    void hardReset() noexcept
+    {
+        reset();
+        for (int i = 0; i < 4; ++i) lfo[i].setPhase ((float) i * 1.3f);
+        lenSmooth.fill (0.0f);
+        lenSmooth1.fill (0.0f);
+        preSmooth = apG = modDepth = 0.0f;
+        shActive = false;
+        wet.reset();
     }
 
     struct Settings

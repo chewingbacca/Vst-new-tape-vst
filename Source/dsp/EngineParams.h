@@ -65,7 +65,7 @@ struct EngineParams
     // Chrome resonator
     bool resOn = false;
     float resMix = 0.3f, resDecay = 1.5f, resBright = 0.6f, resStructure = 0.3f, resPing = 0.0f;
-    int resOctave = 0;
+    int resOctave = 1;
 
     // Chorus
     bool choOn = false;

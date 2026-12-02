@@ -52,6 +52,9 @@ public:
             for (int c = 0; c < 2; ++c)
                 std::fill (data[l][c].begin(), data[l][c].end(), 0.0f);
         for (auto& a : lp) for (auto& b : a) for (auto& f : b) f.reset();
+        writePos = size;
+        writeGain = 1.0f;
+        frozen = false;
     }
 
     void setFreeze (bool shouldFreeze) noexcept { frozen = shouldFreeze; }

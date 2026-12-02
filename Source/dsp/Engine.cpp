@@ -58,8 +58,8 @@ void Engine::reset()
     now = 0;
     tickPhase = 0;
     firstBlock = true;
+    clock.prepare (sr);
     capture.clear();
-    capture.setFreeze (false);
     pool.reset();
     for (auto& s : streams) s.reset();
     detector.reset();
@@ -70,8 +70,10 @@ void Engine::reset()
     for (int c = 0; c < 2; ++c) { dcIn[c].reset(); fbHp[c].reset(); std::fill (std::begin (fbRing[c]), std::end (fbRing[c]), 0.0f); }
     fbIdx = 0;
     fbGrainMs = fbWriteMs = 0.0f;
-    resonator.reset(); chorus.reset(); delay.reset(); reverb.reset(); pulse.reset();
-    grainEnv = 0.0f;
+    resonator.hardReset(); chorus.hardReset(); delay.hardReset(); reverb.hardReset();
+    pulse.reset(); tiltEq.reset(); limiter.reset();
+    grainEnv = grainEnvTick = 0.0f;
+    pulseGainNow = 1.0f;
     written = 0;
     inPeak = outPeakL = outPeakR = 0.0f;
     for (auto& p : streamPeak) p = 0.0f;
@@ -128,6 +130,7 @@ void Engine::controlTick (const EngineParams& p) noexcept
 {
     chord.build (p.scale, p.chord);
     resonator.setTuning (p.key, chord, p.resOctave);
+    grainEnvTick = grainEnv;   // latched so ping strength does not depend on host block slicing
 
     // --- tilt
     tilt.tick (tiltXs.next (p.tiltX), tiltYs.next (p.tiltY), p.tiltInertia, p.tiltSlosh, p.driftRate, p.driftDepth);
@@ -140,6 +143,10 @@ void Engine::controlTick (const EngineParams& p) noexcept
     const float av = fastTanh (wobble.ampValue());
     const float rateTarget = semisToRatio (p.wobPitch * pv);
     const float ampTarget = clampv (1.0f + p.wobAmp * 0.75f * av, 0.2f, 1.75f);
+    // rateMod / ampMod hold the value at the start of the current control interval; the ramp
+    // inside it is evaluated from the tick phase, so it is identical for any host block size.
+    rateMod += rateModStep * (float) kControlInterval;
+    ampMod += ampModStep * (float) kControlInterval;
     rateModStep = (rateTarget - rateMod) / (float) kControlInterval;
     ampModStep = (ampTarget - ampMod) / (float) kControlInterval;
 
@@ -242,9 +249,8 @@ void Engine::processChunk (const float* inL, const float* inR, float* outL, floa
         std::fill (busL[s], busL[s] + n, 0.0f);
         std::fill (busR[s], busR[s] + n, 0.0f);
     }
-    const float rm0 = rateMod, rm1 = rateMod + rateModStep * (float) n;
+    const float rm0 = rateMod + rateModStep * (float) tickPhase, rm1 = rateMod + rateModStep * (float) (tickPhase + n);
     pool.render (busL, busR, n, rm0, rm1);
-    rateMod = rm1;
 
     std::fill (wetL, wetL + n, 0.0f);
     std::fill (wetR, wetR + n, 0.0f);
@@ -271,16 +277,14 @@ void Engine::processChunk (const float* inL, const float* inR, float* outL, floa
 
     // amplitude wobble + feedback tap + envelope for pings
     {
-        float am = ampMod;
         for (int i = 0; i < n; ++i)
         {
-            am += ampModStep;
+            const float am = ampMod + ampModStep * (float) (tickPhase + i + 1);
             wetL[i] *= am;
             wetR[i] *= am;
             const float mag = std::max (std::abs (wetL[i]), std::abs (wetR[i]));
             grainEnv += (mag > grainEnv ? 0.05f : 0.0005f) * (mag - grainEnv);
         }
-        ampMod = am;
         for (int i = 0; i < n; ++i)
         {
             const int slot = (fbIdx + i) & (kControlInterval - 1);
@@ -300,10 +304,15 @@ void Engine::processChunk (const float* inL, const float* inR, float* outL, floa
     chunkSmooth (eqTilt, p.eqOn ? p.eqTilt * 6.0f : 0.0f, n, tauFx, srf);
     chunkSmooth (widthS, p.widthOn ? p.width : 1.0f, n, tauFx, srf);
 
+    Resonator::Ping resPings[48];
+    int numResPings = 0;
     if (p.resOn && p.resPing > 0.0f)
+    {
+        const float strength = p.resPing * std::min (1.0f, grainEnvTick * 4.0f);
         for (int k = 0; k < numPings; ++k)
-            resonator.ping (pings[k].semis, pings[k].amp * p.resPing * std::min (1.0f, grainEnv * 4.0f) * 0.5f);
-    resonator.process (wetL, wetR, n, resWet, { p.resMix, p.resDecay, p.resBright, p.resStructure });
+            resPings[numResPings++] = { pings[k].semis, pings[k].amp * strength, pings[k].offset };
+    }
+    resonator.process (wetL, wetR, n, resWet, { p.resMix, p.resDecay, p.resBright, p.resStructure }, resPings, numResPings);
     chorus.process (wetL, wetR, n, choWet, p.choRate, p.choDepth);
     delay.process (wetL, wetR, n, dlyWet, (float) (divisionBeats (p.dlyDivision) / clock.ppqPerSample),
                    p.dlyFeedback, p.dlyTone, p.dlyWidth);

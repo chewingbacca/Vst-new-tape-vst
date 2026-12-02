@@ -77,10 +77,10 @@ std::vector<ParamInfo> build()
     v.push_back (b ("res_on", "Resonator On", false, "res"));
     v.push_back (f ("res_mix", "Resonator Mix", 0, 1, 0.3f, "%", 0, "res"));
     v.push_back (f ("res_decay", "Resonator Decay", 0.05f, 10, 1.5f, "s", 1.2f, "res"));
-    v.push_back (f ("res_bright", "Resonator Brightness", 0, 1, 0.6f, "%", 0, "res"));
+    v.push_back (f ("res_bright", "Resonator Brightness", 0, 1, 0.7f, "%", 0, "res"));
     v.push_back (f ("res_structure", "Resonator Structure", 0, 1, 0.3f, "%", 0, "res"));
     v.push_back (f ("res_ping", "Resonator Ping", 0, 1, 0, "%", 0, "res"));
-    v.push_back (n ("res_octave", "Resonator Octave", -2, 2, 0, "", "res"));
+    v.push_back (n ("res_octave", "Resonator Octave", -2, 2, 1, "", "res"));
     // ---- chorus
     v.push_back (b ("cho_on", "Chorus On", false, "cho"));
     v.push_back (f ("cho_mix", "Chorus Mix", 0, 1, 0.4f, "%", 0, "cho"));

@@ -75,7 +75,7 @@ private:
     TiltEQ tiltEq;
     Limiter limiter;
     float resWet = 0, choWet = 0, dlyWet = 0, revWet = 0, pulseDepth = 0, eqTilt = 0, widthS = 1.0f;
-    float grainEnv = 0.0f;
+    float grainEnv = 0.0f, grainEnvTick = 0.0f;
     float pulseGainNow = 1.0f;
 
     // metering

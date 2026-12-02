@@ -25,7 +25,7 @@ class Pulse
 {
 public:
     void prepare (float sampleRate) noexcept { sr = sampleRate; smooth.setTime (0.0015f, sr); smooth.reset (1.0f); depthRamp.reset (0.0f); }
-    void reset() noexcept { smooth.reset (1.0f); }
+    void reset() noexcept { smooth.reset (1.0f); depthRamp.reset (0.0f); }
 
     /// In-place gain. ppq0: position of the first sample. Returns the last gain (for the UI).
     float process (float* l, float* r, int n, double ppq0, double ppqPerSample, double divBeats,
@@ -68,12 +68,14 @@ public:
     {
         sr = sampleRate;
         lp[0].setCutoff (900.0f, sr); lp[1].setCutoff (900.0f, sr);
-        lp[0].reset(); lp[1].reset();
-        lo.reset (1.0f); hi.reset (1.0f);
+        reset();
     }
+    void reset() noexcept { lp[0].reset(); lp[1].reset(); lo.reset (1.0f); hi.reset (1.0f); }
     void process (float* l, float* r, int n, float tiltDb) noexcept
     {
-        lo.begin (dbToGain (-tiltDb), n);
+        // asymmetric so that tilting does not read as a volume change: the highs move the
+        // full amount, the lows counter-move by a half (brighter) or a quarter (darker)
+        lo.begin (dbToGain (tiltDb > 0.0f ? -0.5f * tiltDb : -0.25f * tiltDb), n);
         hi.begin (dbToGain (tiltDb), n);
         for (int i = 0; i < n; ++i)
         {
@@ -110,6 +112,7 @@ public:
         rel = 1.0f - std::exp (-1.0f / (0.12f * sampleRate));
         gain = 1.0f;
     }
+    void reset() noexcept { gain = 1.0f; lastMin = 1.0f; }
     float currentGain() const noexcept { return gain; }
 
     void process (float* l, float* r, int n, bool enabled) noexcept

@@ -67,6 +67,7 @@ public:
         for (auto& c : perStream) c = 0;
         numActive = 0;
         dropped = 0;
+        scan = 0;
     }
 
     int activeCount() const noexcept { return numActive; }
