@@ -106,7 +106,7 @@ public:
             for (int i = 0; i <= n; ++i)
             {
                 const float ph = (float) i / (float) n * 0.999f;
-                const float gain = pulseCurve (ph, depth, shape, 0.03f);
+                const float gain = pulseCurve (ph, depth, shape, 0.03f, 0.015f);
                 const juce::Point<float> pt (plot.getX() + plot.getWidth() * (float) i / (float) n, plot.getY() + plot.getHeight() * (1.0f - gain));
                 if (i == 0) curve.startNewSubPath (pt); else curve.lineTo (pt);
             }

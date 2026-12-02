@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 compile_commands.json
 .claude/
+!docs/screenshots/*.png
