@@ -43,6 +43,11 @@ public:
         envAtt = 1.0f - std::exp (-1.0f / (0.005f * sr));
         envRel = 1.0f - std::exp (-1.0f / (0.2f * sr));
         compCoef = 1.0f - std::exp (-1.0f / (0.004f * sr));
+        // Ping "mallet": a unit-area Hann pulse of ~0.25 ms instead of a single-sample impulse, so a
+        // strike starts smoothly (no step in the output) and sounds the same at every sample rate.
+        malletLen = clampv ((int) std::lround (0.00025f * sr), 4, kMaxMallet);
+        for (int k = 0; k < malletLen; ++k)
+            malletWin[(size_t) k] = (1.0f - std::cos (kTwoPi * ((float) k + 0.5f) / (float) malletLen)) / (float) malletLen;
         reset();
     }
 
@@ -54,6 +59,7 @@ public:
         for (auto& v : my) v.fill (0.0f);
         dcL.reset(); dcR.reset();
         env = 0.0f; compGain = 1.0f;
+        malletAmp.fill (0.0f); malletPos.fill (-1);
     }
 
     void setTuning (int key, const ChordTones& chord, int octave) noexcept
@@ -80,8 +86,8 @@ public:
             if (d < bestD - 0.01f || (std::abs (d - bestD) <= 0.01f && semis > (float) toneSemis[v] - 0.5f))
             { bestD = d; best = v; }
         }
-        for (int p = 0; p < kPartials; ++p)
-            mx[best][p] += amp * partialGain[best][p];
+        if (malletPos[(size_t) best] < 0) { malletPos[(size_t) best] = 0; malletAmp[(size_t) best] = amp; }
+        else malletAmp[(size_t) best] += amp * 0.5f;   // strike already in flight: reinforce it
     }
 
     struct Settings
@@ -142,10 +148,15 @@ public:
             const float mono = 0.5f * (xL + xR);
             for (int v = 0; v < kVoices; ++v)
             {
-                float sum = 0.0f;
+                float sum = 0.0f, strike = 0.0f;
+                if (malletPos[(size_t) v] >= 0)
+                {
+                    strike = malletAmp[(size_t) v] * malletWin[(size_t) malletPos[(size_t) v]];
+                    if (++malletPos[(size_t) v] >= malletLen) malletPos[(size_t) v] = -1;
+                }
                 for (int p = 0; p < kPartials; ++p)
                 {
-                    const float x = mx[v][p] * mc[v][p] - my[v][p] * ms[v][p] + mono * modalIn[v][p];
+                    const float x = mx[v][p] * mc[v][p] - my[v][p] * ms[v][p] + mono * modalIn[v][p] + strike * partialGain[v][p];
                     const float y = mx[v][p] * ms[v][p] + my[v][p] * mc[v][p];
                     mx[v][p] = x;
                     my[v][p] = y;
@@ -173,6 +184,12 @@ public:
     }
 
 private:
+    static constexpr int kMaxMallet = 64;
+    std::array<float, kMaxMallet> malletWin {};
+    std::array<float, kVoices> malletAmp {};
+    std::array<int, kVoices> malletPos {};
+    int malletLen = 12;
+
     void update (const Settings& st, int n) noexcept
     {
         const float slew = 1.0f - std::exp (-(float) n / (0.05f * sr));
