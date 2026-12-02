@@ -6,9 +6,9 @@ namespace qs
 {
 /// Sidechain-style duck curve over one cycle. phase in [0,1), 0 = on the beat.
 /// The dive is centred just before the beat so the gain is already down when the beat lands.
-inline float pulseCurve (float phase, float depth, float shape, float attackFrac) noexcept
+inline float pulseCurve (float phase, float depth, float shape, float attackFrac, float leadFrac) noexcept
 {
-    float p = phase + attackFrac;
+    float p = phase + attackFrac + leadFrac;
     if (p >= 1.0f) p -= 1.0f;
     if (p < attackFrac)
         return 1.0f - depth * smoothstep (p / attackFrac);
@@ -40,13 +40,14 @@ public:
         }
         const double inv = 1.0 / divBeats;
         const float periodSamples = (float) (divBeats / ppqPerSample);
-        const float attackFrac = clampv (0.004f * sr / periodSamples, 0.002f, 0.25f);
+        const float attackFrac = clampv (0.005f * sr / periodSamples, 0.002f, 0.25f);
+        const float leadFrac = clampv (0.003f * sr / periodSamples, 0.0f, 0.1f);   // covers the smoother's lag
         float g = 1.0f;
         for (int i = 0; i < n; ++i)
         {
             const double x = (ppq0 + ppqPerSample * (double) i) * inv;
             const float phase = (float) (x - std::floor (x));
-            g = smooth.next (pulseCurve (phase, depthRamp.next(), shape, attackFrac));
+            g = smooth.next (pulseCurve (phase, depthRamp.next(), shape, attackFrac, leadFrac));
             l[i] *= g;
             r[i] *= g;
         }
@@ -113,8 +114,8 @@ public:
 
     void process (float* l, float* r, int n, bool enabled) noexcept
     {
-        constexpr float thresh = 0.84f;   // -1.5 dBFS
-        constexpr float ceiling = 0.985f;
+        constexpr float thresh = 0.93f;   // about -0.6 dBFS: anything below passes untouched
+        constexpr float ceiling = 0.995f;
         float minGain = 1.0f;
         for (int i = 0; i < n; ++i)
         {
@@ -127,8 +128,8 @@ public:
                 a *= gain;
                 b *= gain;
                 // soft knee into the ceiling for whatever the envelope let through
-                a = kneeClip (a, thresh + 0.02f, ceiling);
-                b = kneeClip (b, thresh + 0.02f, ceiling);
+                a = kneeClip (a, thresh + 0.015f, ceiling);
+                b = kneeClip (b, thresh + 0.015f, ceiling);
                 minGain = std::min (minGain, gain);
             }
             else

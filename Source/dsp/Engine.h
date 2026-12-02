@@ -63,6 +63,7 @@ private:
     OnePoleHP dcIn[2], fbHp[2];
     float fbRing[2][kControlInterval] {};
     int fbIdx = 0;
+    float fbGrainMs = 0.0f, fbWriteMs = 0.0f, fbMsCoef = 0.0f;
     Smooth fbGain, inGainS, outGainS, mixS;
     Smooth streamGL[kNumStreams], streamGR[kNumStreams];
 

@@ -9,14 +9,19 @@ namespace qs
 struct WetRamp
 {
     float cur = 0.0f, step = 0.0f;
+    float feed = 0.0f, feedStep = 0.0f;   // input gain: ramps up after waking so delay lines never record a step
     bool idle = true;      // true once fully bypassed and state has been cleared
+    void prepare (float sampleRate) noexcept { feedStep = 1.0f / (0.025f * sampleRate); }
     /// Returns false if the effect can be skipped for this chunk.
     bool begin (float target, int n) noexcept
     {
         step = (target - cur) / (float) std::max (1, n);
-        return ! (cur <= 0.0f && target <= 0.0f);
+        const bool active = ! (cur <= 0.0f && target <= 0.0f);
+        if (active && idle) feed = 0.0f;
+        return active;
     }
     float next() noexcept { cur += step; return cur; }
+    float nextFeed() noexcept { feed = std::min (1.0f, feed + feedStep); return feed * feed * (3.0f - 2.0f * feed); }
     void finish (float target) noexcept { cur = target; }
 };
 
@@ -33,6 +38,7 @@ public:
             for (int c = 0; c < 2; ++c)
                 comb[v][c].prepare ((int) (sr / 24.0f) + 16);
         freqSmooth.fill (0.0f);
+        wet.prepare (sr);
         reset();
     }
 
@@ -94,7 +100,9 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
+            const float fg = wet.nextFeed();
             const float inL = l[i], inR = r[i];
+            const float xL = inL * fg, xR = inR * fg;
             float cL = 0.0f, cR = 0.0f;
             for (int v = 0; v < kVoices; ++v)
             {
@@ -102,13 +110,13 @@ public:
                 const float dR = comb[v][1].tapLinear (delay[v][1]);
                 const float fL = damp[v][0].process (dL);
                 const float fR = damp[v][1].process (dR);
-                comb[v][0].write (clampv (inL * combIn[v] + fb[v] * fL, -8.0f, 8.0f));
-                comb[v][1].write (clampv (inR * combIn[v] + fb[v] * fR, -8.0f, 8.0f));
+                comb[v][0].write (clampv (xL * combIn[v] + fb[v] * fL, -8.0f, 8.0f));
+                comb[v][1].write (clampv (xR * combIn[v] + fb[v] * fR, -8.0f, 8.0f));
                 cL += dL;
                 cR += dR;
             }
             float mL = 0.0f, mR = 0.0f;
-            const float mono = 0.5f * (inL + inR);
+            const float mono = 0.5f * (xL + xR);
             for (int v = 0; v < kVoices; ++v)
             {
                 float sum = 0.0f;

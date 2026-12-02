@@ -12,7 +12,7 @@ public:
     {
         fastA = 1.0f - std::exp (-1.0f / (0.001f * sr));
         fastR = 1.0f - std::exp (-1.0f / (0.030f * sr));
-        slowA = 1.0f - std::exp (-1.0f / (0.040f * sr));
+        slowA = 1.0f - std::exp (-1.0f / (0.120f * sr));
         slowR = 1.0f - std::exp (-1.0f / (0.250f * sr));
         holdSamples = (int) (0.06f * sr);
         reset();
@@ -25,7 +25,7 @@ public:
         fast += (mag > fast ? fastA : fastR) * (mag - fast);
         slow += (mag > slow ? slowA : slowR) * (mag - slow);
         if (hold > 0) { --hold; return; }
-        const float thresh = lerp (4.0f, 1.3f, sens);
+        const float thresh = lerp (3.2f, 1.12f, sens);
         if (fast > 0.003f && fast > slow * thresh + 0.002f)
         {
             const float strength = clampv ((fast - slow) / (fast + 0.02f), 0.0f, 1.0f);

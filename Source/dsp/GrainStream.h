@@ -87,7 +87,8 @@ public:
     {
         rng.seed (0xC0FFEEu + 7919u * (uint32_t) index);
         stepper.valid = false;
-        countdown = 0.0f;
+        freeValid = false;
+        nextFree = 0;
         arpCounter = 0;
         glideActive = false;
         hasPrev = false;
@@ -102,7 +103,7 @@ public:
         if (! p.on)
         {
             stepper.valid = false;
-            countdown = 0.0f;
+            freeValid = false;
             hasPrev = false;
             for (auto& ch : chains) ch.active = false;
             splitNow = 0.0f;
@@ -132,32 +133,34 @@ public:
         {
             const double D = divisionBeats (p.division);
             stepper.begin (c.ppq0, D, (double) p.swing, c.jump);
-            const double ppq1 = c.ppq0 + c.ppqPerSample * (double) n;
-            double t;
+            int off;
             int64_t step;
-            while (stepper.pop (ppq1, t, step))
+            while (stepper.pop (c.ppq0, c.ppqPerSample, n, off, step))
             {
-                const int off = clampv ((int) std::ceil ((t - c.ppq0) / c.ppqPerSample - 1.0e-6), 0, n - 1);
                 if (hashUni (hashKey (step, salt ^ 0xA5A5u)) < p.prob)
                     trigger (c, p, off, step, true, (float) (D / c.ppqPerSample));
             }
-            countdown = 0.0f;
+            freeValid = false;
         }
         else
         {
             stepper.valid = false;
+            // Triggers are scheduled on the absolute sample clock, so the pattern does not
+            // depend on how the host slices its buffers.
             const float interval = sr / clampv (p.density, 0.05f, 400.0f);
-            countdown = std::min (countdown, interval * 2.0f);
-            while (countdown < (float) n)
+            if (! freeValid) { nextFree = c.now; freeValid = true; }
+            if (interval < lastInterval * 0.99f)                                   // follow a density increase promptly
+                nextFree = std::min (nextFree, c.now + (int64_t) interval);
+            lastInterval = interval;
+            while (nextFree < c.now + n)
             {
-                const int off = clampv ((int) countdown, 0, n - 1);
+                const int off = (int) std::max<int64_t> (0, nextFree - c.now);
                 if (rng.uni() < p.prob)
                     trigger (c, p, off, arpCounter, false, interval);
                 ++arpCounter;
                 const float e = clampv (-std::log (std::max (1.0e-6f, rng.uni())), 0.08f, 3.0f);
-                countdown += interval * lerp (1.0f, e, p.jitter);
+                nextFree += std::max<int64_t> (1, (int64_t) (interval * lerp (1.0f, e, p.jitter)));
             }
-            countdown -= (float) n;
         }
     }
 
@@ -411,8 +414,12 @@ private:
 
         const int count = clampv (p.bounceCount, 1, 24);
         const float ratio = std::exp2 (-0.6f * clampv (p.bounceAccel, -1.0f, 1.0f)); // <1 accelerates
-        const float base = clampv (intervalSamples, 0.03f * sr, 1.0f * sr) * 0.5f;
-        const float first = ratio <= 1.0f ? base : base / std::pow (ratio, (float) (count - 1));
+        // The whole chain fits inside one trigger interval, so bounces stay locked to the grid:
+        // first * (1 + r + r^2 + ...) = interval.
+        const float base = clampv (intervalSamples, 0.03f * sr, 2.0f * sr) * 0.96f;
+        const float sum = std::abs (ratio - 1.0f) < 1.0e-3f ? (float) count
+                                                            : (1.0f - std::pow (ratio, (float) count)) / (1.0f - ratio);
+        const float first = base / sum;
         ch->active = true;
         ch->interval = first;
         ch->ratio = ratio;
@@ -456,7 +463,9 @@ private:
     uint32_t salt = 0;
     Rng rng;
     GridStepper stepper;
-    float countdown = 0.0f;
+    int64_t nextFree = 0;
+    float lastInterval = 0.0f;
+    bool freeValid = false;
     int64_t arpCounter = 0;
 
     bool glideActive = false, hasPrev = false;

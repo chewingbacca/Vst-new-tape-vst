@@ -148,6 +148,13 @@ struct Synth
         {
             std::cerr << "unknown input: " << name << "\n";
         }
+        // steady tones fade in so the test signal itself has no onset click
+        if (name.startsWith ("sine") || name == "noise" || name == "sweep")
+            for (int i = 0; i < std::min (active, (int) (0.03 * sr)); ++i)
+            {
+                const float g = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * (float) i / (float) (0.03 * sr));
+                L[i] *= g; R[i] *= g;
+            }
         // short fade at the end of the active region so the input itself has no click
         const int fade = std::min (active, (int) (0.01 * sr));
         if (active < n || true)

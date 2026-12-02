@@ -37,6 +37,7 @@ void Engine::prepare (double sampleRate, int)
         fbHp[c].setCutoff (90.0f, srf);
     }
     fbGain.setTime (0.03f, srf);
+    fbMsCoef = 1.0f - std::exp (-1.0f / (0.25f * srf));
     inGainS.setTime (0.02f, srf);
     outGainS.setTime (0.02f, srf);
     mixS.setTime (0.02f, srf);
@@ -68,6 +69,7 @@ void Engine::reset()
     ampMod = 1.0f; ampModStep = 0.0f;
     for (int c = 0; c < 2; ++c) { dcIn[c].reset(); fbHp[c].reset(); std::fill (std::begin (fbRing[c]), std::end (fbRing[c]), 0.0f); }
     fbIdx = 0;
+    fbGrainMs = fbWriteMs = 0.0f;
     resonator.reset(); chorus.reset(); delay.reset(); reverb.reset(); pulse.reset();
     grainEnv = 0.0f;
     written = 0;
@@ -190,9 +192,16 @@ void Engine::processChunk (const float* inL, const float* inR, float* outL, floa
 
         const float fb = fbGain.next (p.feedback);
         const int slot = (fbIdx + i) & (kControlInterval - 1);   // grain bus from exactly 32 samples ago
-        const float fl = softSat (fbHp[0].process (fbRing[0][slot]) * fb);
-        const float fr = softSat (fbHp[1].process (fbRing[1][slot]) * fb);
-        capture.write (dcIn[0].process (l) + fl, dcIn[1].process (r) + fr);
+        // Regeneration is normalised by the cloud's own gain (grain bus level / level of what
+        // is being recorded), so one trip round the loop can never exceed `feedback` (< 1).
+        const float norm = fbGrainMs > fbWriteMs ? std::sqrt (fbWriteMs / (fbGrainMs + 1.0e-12f)) : 1.0f;
+        const float gl = fbRing[0][slot], gr = fbRing[1][slot];
+        const float fl = softSat (fbHp[0].process (gl) * fb * norm);
+        const float fr = softSat (fbHp[1].process (gr) * fb * norm);
+        const float wl = dcIn[0].process (l) + fl, wr = dcIn[1].process (r) + fr;
+        fbGrainMs += fbMsCoef * (0.5f * (gl * gl + gr * gr) - fbGrainMs);
+        fbWriteMs += fbMsCoef * (0.5f * (wl * wl + wr * wr) - fbWriteMs);
+        capture.write (wl, wr);
     }
     if (! wasHolding) written += n;
 

@@ -30,6 +30,7 @@ public:
         for (int c = 0; c < 2; ++c)
             for (int t = 0; t < 3; ++t)
                 lfo[c][t].setPhase (kTwoPi * ((float) t / 3.0f) + (c == 1 ? kPi * 0.5f : 0.0f));
+        wet.prepare (sr);
         reset();
     }
     void reset() noexcept
@@ -58,10 +59,11 @@ public:
         for (int i = 0; i < n; ++i)
         {
             const float w = wet.next();
+            const float fg = wet.nextFeed();
             for (int c = 0; c < 2; ++c)
             {
                 const float in = ch[c][i];
-                line[c].write (in);
+                line[c].write (in * fg);
                 float sum = 0.0f;
                 for (int t = 0; t < 3; ++t)
                 {
@@ -91,7 +93,8 @@ public:
     {
         sr = sampleRate;
         for (auto& d : line) d.prepare ((int) (2.05f * sr));
-        timeSmooth = 0.0f;
+        timeSmooth = timeSmooth1 = 0.0f;
+        wet.prepare (sr);
         reset();
     }
     void reset() noexcept
@@ -105,11 +108,11 @@ public:
     void process (float* l, float* r, int n, float wetTarget, float delaySamples, float feedback, float tone, float width) noexcept
     {
         delaySamples = clampv (delaySamples, 16.0f, (float) line[0].capacity() - 4.0f);
-        if (timeSmooth <= 0.0f) timeSmooth = delaySamples;
+        if (timeSmooth <= 0.0f) timeSmooth = timeSmooth1 = delaySamples;
         if (! wet.begin (wetTarget, n))
         {
             if (! wet.idle) { reset(); wet.idle = true; }
-            timeSmooth = delaySamples;
+            timeSmooth = timeSmooth1 = delaySamples;
             return;
         }
         wet.idle = false;
@@ -117,16 +120,17 @@ public:
         const float lpHz = lerp (5000.0f, 19000.0f, clampv (tone, 0.0f, 1.0f));
         for (int c = 0; c < 2; ++c) { hp[c].setCutoff (hpHz, sr); lp[c].setCutoff (lpHz, sr); }
         const float fbk = clampv (feedback, 0.0f, 0.93f);
-        const float slew = 1.0f - std::exp (-1.0f / (0.12f * sr));
+        const float slew = 1.0f - std::exp (-1.0f / (0.07f * sr));   // two cascaded poles: the read rate never jumps
         const float wd = clampv (width, 0.0f, 1.0f);
 
         for (int i = 0; i < n; ++i)
         {
-            timeSmooth += slew * (delaySamples - timeSmooth);
+            timeSmooth1 += slew * (delaySamples - timeSmooth1);
+            timeSmooth += slew * (timeSmooth1 - timeSmooth);
             const float tL = line[0].tapHermite (timeSmooth);
             const float tR = line[1].tapHermite (timeSmooth);
             const float inL = l[i], inR = r[i];
-            const float mono = 0.5f * (inL + inR);
+            const float mono = 0.5f * (inL + inR) * wet.nextFeed();
             // width 1: input -> left line only, lines cross-feed (ping-pong).
             // width 0: both lines fed equally and recirculate on themselves.
             const float feedL = lerp (mono, mono * 1.4142f, wd);
@@ -145,7 +149,7 @@ public:
     }
 
 private:
-    float sr = 48000.0f, timeSmooth = 0.0f;
+    float sr = 48000.0f, timeSmooth = 0.0f, timeSmooth1 = 0.0f;
     DelayLine line[2];
     OnePoleHP hp[2];
     OnePoleLP lp[2];
@@ -168,7 +172,9 @@ public:
         static constexpr float rates[4] = { 0.31f, 0.47f, 0.73f, 0.59f };
         for (int i = 0; i < 4; ++i) { lfo[i].setPhase ((float) i * 1.3f); lfo[i].setFreq (rates[i], sr); }
         lenSmooth.fill (0.0f);
+        lenSmooth1.fill (0.0f);
         preSmooth = 0.0f;
+        wet.prepare (sr);
         reset();
     }
 
@@ -181,6 +187,7 @@ public:
         for (auto& f : dampLp) f.reset();
         for (auto& f : inHp) f.reset();
         for (auto& f : shHp) f.reset();
+        for (auto& f : shLp) f.reset();
         shL = shR = 0.0f;
         shPhase = 0.0f;
     }
@@ -209,10 +216,11 @@ public:
         const float scale = space ? 0.7f + 1.3f * size : 0.6f + 0.8f * size;
         const float rt = clampv (st.decay, 0.1f, 30.0f);
         const float cutoff = 1800.0f * std::pow (10.0f, clampv (st.bright, 0.0f, 1.0f)); // 1.8 .. 18 kHz
-        const float apG = space ? 0.6f : 0.7f;
+        const float apTarget = space ? 0.6f : 0.7f;
         const float preTarget = (space ? 0.022f : 0.003f) * sr + 1.0f;
-        const float modDepth = (space ? 0.0005f : 0.00022f) * sr;
-        const float slew = 1.0f - std::exp (-1.0f / (0.15f * sr));
+        const float modTarget = (space ? 0.0005f : 0.00022f) * sr;
+        if (apG <= 0.0f) { apG = apTarget; modDepth = modTarget; }
+        const float slew = 1.0f - std::exp (-1.0f / (0.2f * sr));
         const float shAmt = clampv (st.shimmer, 0.0f, 1.0f) * 0.55f;
         const float shWin = 0.07f * sr;
         const float shInc = 1.0f / shWin; // octave up: delay shrinks one sample per sample
@@ -221,21 +229,24 @@ public:
         for (int i = 0; i < kLines; ++i)
         {
             lenTarget[i] = (space ? spaceMs[i] : plateMs[i]) * 0.001f * sr * scale;
-            if (lenSmooth[(size_t) i] <= 0.0f) lenSmooth[(size_t) i] = lenTarget[i];
-            gain[i] = std::exp (-6.908f * lenTarget[i] / (sr * rt));
+            if (lenSmooth[(size_t) i] <= 0.0f) lenSmooth[(size_t) i] = lenSmooth1[(size_t) i] = lenTarget[i];
+            gain[i] = std::exp (-6.908f * lenSmooth[(size_t) i] / (sr * rt));
             dampLp[i].setCutoff (cutoff, sr);
         }
         if (preSmooth <= 0.0f) preSmooth = preTarget;
-        for (int c = 0; c < 2; ++c) { inHp[c].setCutoff (45.0f, sr); shHp[c].setCutoff (350.0f, sr); }
+        for (int c = 0; c < 2; ++c) { inHp[c].setCutoff (45.0f, sr); shHp[c].setCutoff (350.0f, sr); shLp[c].setLowpass (std::min (9000.0f, sr * 0.19f), 0.7071f, sr); }
 
         for (int i = 0; i < n; ++i)
         {
             const float inL = l[i], inR = r[i];
             preSmooth += slew * (preTarget - preSmooth);
+            apG += slew * (apTarget - apG);
+            modDepth += slew * (modTarget - modDepth);
+            const float fg = wet.nextFeed();
             float xL = pre[0].tapLinear (preSmooth);
             float xR = pre[1].tapLinear (preSmooth);
-            pre[0].write (inHp[0].process (inL) + shL);
-            pre[1].write (inHp[1].process (inR) + shR);
+            pre[0].write (inHp[0].process (inL) * fg + shL);
+            pre[1].write (inHp[1].process (inR) * fg + shR);
 
             // input diffusion
             for (int a = 0; a < 4; ++a)
@@ -255,7 +266,8 @@ public:
             float o[kLines];
             for (int k = 0; k < kLines; ++k)
             {
-                lenSmooth[(size_t) k] += slew * (lenTarget[k] - lenSmooth[(size_t) k]);
+                lenSmooth1[(size_t) k] += slew * (lenTarget[k] - lenSmooth1[(size_t) k]);
+                lenSmooth[(size_t) k] += slew * (lenSmooth1[(size_t) k] - lenSmooth[(size_t) k]);
                 float len = lenSmooth[(size_t) k];
                 if (k & 1) len += modDepth * (1.0f + lfo[k >> 1].next());
                 o[k] = dampLp[k].process (line[k].tapLinear (std::max (1.0f, len))) * gain[k];
@@ -279,8 +291,9 @@ public:
             // shimmer: octave-up of the tail, fed back to the input (bounded by tanh)
             if (shAmt > 0.0f || shActive)
             {
-                shift[0].write (outL);
-                shift[1].write (outR);
+                // band-limit before the octave shift so nothing folds over Nyquist
+                shift[0].write (shLp[0].process (outL));
+                shift[1].write (shLp[1].process (outR));
                 shPhase += shInc;
                 if (shPhase >= 1.0f) shPhase -= 1.0f;
                 float ph2 = shPhase + 0.5f;
@@ -308,9 +321,10 @@ private:
     DelayLine line[kLines], ap[2][4], pre[2], shift[2];
     OnePoleLP dampLp[kLines];
     OnePoleHP inHp[2], shHp[2];
+    Biquad shLp[2];
     QuadOsc lfo[4];
-    std::array<float, kLines> lenSmooth {};
-    float preSmooth = 0.0f, shL = 0.0f, shR = 0.0f, shPhase = 0.0f;
+    std::array<float, kLines> lenSmooth {}, lenSmooth1 {};
+    float preSmooth = 0.0f, shL = 0.0f, shR = 0.0f, shPhase = 0.0f, apG = 0.0f, modDepth = 0.0f;
     bool shActive = false;
     WetRamp wet;
 };

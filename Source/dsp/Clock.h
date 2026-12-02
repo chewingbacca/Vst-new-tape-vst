@@ -108,12 +108,15 @@ struct GridStepper
         swing = newSwing; // swing may move freely; step indices stay monotonic
     }
 
-    /// Pops the next step if it falls before ppq1. Returns its time and index.
-    bool pop (double ppq1, double& time, int64_t& step) noexcept
+    /// Pops the next step if its sample offset inside the window [ppq0, ppq0 + n * ppqPerSample)
+    /// is below n. The offset is the first sample at or after the step time; a step that
+    /// lands exactly on the window's end belongs to the next window (never one sample early).
+    bool pop (double ppq0, double ppqPerSample, int n, int& offset, int64_t& step) noexcept
     {
         const double t = stepTime (nextStep, div, swing);
-        if (t >= ppq1) return false;
-        time = t;
+        const double x = std::ceil ((t - ppq0) / ppqPerSample - 1.0e-4);
+        if (x >= (double) n) return false;
+        offset = x <= 0.0 ? 0 : (int) x;
         step = nextStep++;
         return true;
     }

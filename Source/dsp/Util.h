@@ -50,7 +50,7 @@ inline float fastTanh (float x) noexcept
 {
     x = clampv (x, -4.0f, 4.0f);
     const float x2 = x * x;
-    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    return clampv (x * (27.0f + x2) / (27.0f + 9.0f * x2), -1.0f, 1.0f);
 }
 
 /// 4-point, 3rd-order Hermite (Catmull-Rom) interpolation. t in [0,1) between y0 and y1.
