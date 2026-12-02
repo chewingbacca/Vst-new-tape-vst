@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# One-command build: configures (fetching JUCE on first run), builds the plug-in, the tests and
+# the offline render tool, then runs the unit tests.
+#   ./build.sh            Release build into ./build
+#   ./build.sh --install  also copy the VST3 into the user's plug-in folder
+#   ./build.sh --qa       also run the offline render QA suite (needs python3 + numpy/scipy)
+set -euo pipefail
+cd "$(dirname "$0")"
+
+INSTALL=OFF; QA=0
+for a in "$@"; do
+  case "$a" in
+    --install) INSTALL=ON ;;
+    --qa) QA=1 ;;
+    *) echo "unknown option: $a" >&2; exit 2 ;;
+  esac
+done
+
+GEN=(); command -v ninja >/dev/null 2>&1 && GEN=(-G Ninja)
+EXTRA=()
+[ -n "${JUCE_DIR:-}" ] && EXTRA+=("-DFETCHCONTENT_SOURCE_DIR_JUCE=$JUCE_DIR")
+command -v ccache >/dev/null 2>&1 && EXTRA+=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+
+cmake -S . -B build "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DQS_COPY_AFTER_BUILD=$INSTALL "${EXTRA[@]}"
+cmake --build build --config Release --parallel
+ctest --test-dir build --output-on-failure -C Release
+[ "$QA" = 1 ] && python3 tools/qa.py
+echo
+echo "Built: build/Quicksilver_artefacts/Release/VST3/Quicksilver.vst3"
+echo "       build/Quicksilver_artefacts/Release/Standalone/"

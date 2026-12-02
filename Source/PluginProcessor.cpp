@@ -8,6 +8,7 @@ QuicksilverProcessor::QuicksilverProcessor()
       presets (apvts),
       reader (apvts)
 {
+    presets.loadFactory (0);   // open on the showcase patch; "Init" is the plain starting point
 }
 
 bool QuicksilverProcessor::isBusesLayoutSupported (const BusesLayout& l) const

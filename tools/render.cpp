@@ -286,6 +286,7 @@ int main (int argc, char** argv)
     }
 
     std::vector<Event> events;
+    if (! args.contains ("--preset")) events.push_back ({ -1.0, "preset", "Init" });   // tests start from parameter defaults
     for (int i = 1; i < args.size() - 1; ++i)
     {
         if (args[i] == "--preset") events.push_back ({ -1.0, "preset", args[i + 1] });

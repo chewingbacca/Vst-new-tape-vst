@@ -11,7 +11,7 @@ Source/
     Util.h          fast math, smoothers, RNG/hash, biquads, delay lines
     Scale.h         keys, scales, chords, interval quantiser, arpeggiator
     Clock.h         host/internal musical clock, grid steps, swing
-    CaptureBuffer.h rolling stereo buffer with 3 band-limited "mip" copies
+    CaptureBuffer.h rolling stereo buffer with band-limited "mip" copies
     Grain.h         grain voice + block renderer
     GrainStream.h   one layer: scheduler + split / roll / bounce
     Mercury.h       wobble (transient-driven jelly) and tilt (2-D liquid inertia)
@@ -24,7 +24,7 @@ Source/
   ui/             custom-drawn editor (blob renderer, knobs, pages, preset browser)
 tests/            unit tests (engine only, no JUCE) + CPU benchmark
 tools/            qs_render: offline "host" that renders test signals through the
-                  real AudioProcessor; analyze.py: measurements + spectrograms
+                  real AudioProcessor; qa.py: measurements + spectrograms
 ```
 
 The engine has no JUCE dependency, so unit tests and the benchmark compile in
@@ -37,7 +37,7 @@ in ─┬───────────────────────�
     │  DC block                                                      │
     ├─► transient detector ─► Wobble                                 │
     ▼                                                                │
- CaptureBuffer (≈10.9 s, freeze)  ◄── feedback (soft-clipped, HP) ◄┐ │
+ CaptureBuffer (≈10.9 s, freeze)  ◄── feedback (normalised, HP)  ◄┐ │
     │  + 2 low-passed copies (fs/4, fs/8) for pitched-up grains    │ │
     ▼                                                              │ │
  4 × GrainStream ─► grain pool (192 voices) ─► stream bus ─────────┤ │
@@ -56,10 +56,10 @@ the plugin reports 0 samples.
 
 * Power-of-two stereo ring sized for 10 s at the current rate (+ margin for
   slow/reversed grains).
-* Three parallel copies: full band, low-passed at ~fs/4.4 and at ~fs/8.8
-  (8th-order IIR). A grain reading faster than ~1.5× / ~3× picks the filtered
-  copy, so transposing up never folds content over Nyquist. Costs memory, not
-  CPU per grain.
+* Parallel band-limited copies (8th-order Butterworth low-passes; two at
+  44.1/48 kHz, more at high rates). A grain picks the copy that matches its
+  playback ratio, so transposing up never folds content over Nyquist
+  (measured: −67 dB residual at +24 st). Costs memory, not CPU per grain.
 * Freeze stops writes. To keep the seam inaudible the write gain ramps to zero
   over 5 ms when freezing and back up when thawing, so the join is silence to
   silence and no grain can read across a step.
@@ -68,7 +68,11 @@ the plugin reports 0 samples.
 
 ## 4. Grain scheduler
 
-Per stream, sample-accurate, run once per audio block before rendering:
+The engine cuts every host block into chunks of at most 32 samples aligned to
+an absolute 32-sample control tick, so the output does not depend on the host
+buffer size (verified to 1e-4 across sizes 1…8192 and random sizes).
+
+Per stream, sample-accurate, run once per chunk before rendering:
 
 * **Free mode** — a phase accumulator at `density` Hz. `jitter` blends between
   metronomic intervals and exponentially distributed (Poisson) ones, which is
@@ -85,17 +89,20 @@ Per stream, sample-accurate, run once per audio block before rendering:
   so a looped region plays the same pattern every pass.
 * A trigger asks the stream for a `GrainSpec` (position, length, pitch
   trajectory, pan trajectory, window, gain) and allocates from the shared
-  preallocated pool. If the pool is full the quietest-remaining voice is
-  faded out over 64 samples and reused.
-* Overlap normalisation: grain gain is `1/sqrt(max(1, density·size))`.
+  preallocated pool (192 voices, at most 56 per stream). If the pool is full
+  the new grain is dropped — at that density one grain in fifty is inaudible,
+  whereas stealing a sounding voice would need a fade and still thin the cloud.
+* Overlap normalisation: grain gain is `1/sqrt(max(1, density·size))` times a
+  make-up for the window shape, so level stays put as size/density move.
 
 ### Grain voice
 
 Reads the capture buffer with 4-point Hermite interpolation. Per sample:
 `rate = target + delta·c`, with `c` decaying linearly and/or exponentially —
-this one mechanism implements Roll and the Split/Merge glides. Pan gains ramp
+this one mechanism implements Roll, the Split/Merge glides and Bubble (a
+pitch chirp inside each grain, the droplet "bloop"). Pan gains ramp
 linearly from start to end values. The window is branch-free:
-`smoothstep(attack) · mix(smoothstep(release), (1−x)^4, pluck)`; the `shape`
+`smoothstep(attack) · smoothstep(release) · (1 + pluck·(q⁴ − 1))`; the `shape`
 parameter moves from Hann-like, through Tukey, to a fast-attack pluck (the
 deliberately clicky droplet).
 
@@ -121,8 +128,9 @@ arbitrary input towards the key.
    target with `glide` time and `curve` (linear ↔ exponential).
 3. **Bounce** (per stream). With probability `p` a grain launches a chain of
    repeats of the *same* buffer slice: interval `i·r^k`, gain `g^k`. `r < 1`
-   accelerates like a ball coming to rest, `r > 1` decelerates. The largest
-   interval is half the stream's trigger interval so chains stay on the grid.
+   accelerates like a ball coming to rest, `r > 1` decelerates. The whole
+   chain is scaled to fit inside one trigger interval, so chains never pile
+   up across grid steps.
 4. **Wobble** (global). Transients (fast/slow envelope ratio) kick a damped
    2-pole resonator. Its displacement modulates the read rate of *all* live
    grains (pitch wobble) and the grain bus gain (amplitude wobble).
@@ -138,20 +146,28 @@ once silent) and a mix/amount.
 
 * **Chrome resonator** — 5 voices tuned to chord tones: damped feedback combs
   blended with 3-partial inharmonic modal resonators; optional *ping*: every
-  grain trigger strikes the modal voice nearest its pitch.
+  grain trigger strikes the modal voice nearest its pitch with a 0.25 ms
+  mallet pulse, sample-accurately. Resonators ring far louder on in-tune
+  material than on noise, so the wet signal passes a gentle 3:1 leveller.
 * **Glassy chorus** — 3 taps per side, Hermite, wet high-passed.
 * **Ping-pong delay** — tempo-synced, cross-fed, loop HP/LP, soft-clipped
   loop; time changes are slewed (tape-style glide).
 * **Reverb** — 8-line FDN, Hadamard mix, input allpass diffusion, modulated
-  lines; Plate and Space voicings; shimmer = octave-up shifter in a
-  soft-limited outer feedback loop.
-* **Pulse** — PPQ-locked volume shaper (sidechain-style duck) with a smoothed
-  attack edge so the beat itself cannot click.
-* **Tilt EQ**, **Width** (M/S), **Limiter** (peak follower + cubic soft clip
-  that guarantees |out| < 1).
+  lines; Plate and Space voicings; shimmer = band-limited octave-up shifter
+  in a soft-limited outer feedback loop.
+* **Pulse** — PPQ-locked volume shaper (sidechain-style duck). The duck
+  starts slightly before the beat so the floor lands exactly on it, and the
+  edge is smoothed so it cannot click.
+* **Tilt EQ**, **Width** (M/S), **Limiter** (peak follower above 0.93 + a
+  soft-knee clip that guarantees |out| ≤ 0.995; transparent below the knee).
 
 Every feedback path (grain feedback, combs, delay, FDN, shimmer) has loop
-gain < 1 and/or a soft clipper, so nothing can run away.
+gain < 1 and/or a soft clipper, so nothing can run away. Grain feedback is the
+subtle one: a dense cloud re-recorded into the buffer has gain well above 1,
+so the feedback send is divided by the cloud's expected gain
+(`sqrt(written time / grain time)`), which keeps the loop gain at or below the
+Feedback setting whatever the density. Worst case (95 %, every effect at
+maximum) decays by 36 dB in 35 s with the limiter off.
 
 ## 8. Parameters and macros
 
@@ -179,8 +195,10 @@ spawn, which is inherently click-free.
 
 `qs_render` instantiates the real `AudioProcessor`, feeds it a simulated
 playhead (tempo, PPQ, loops, odd block sizes) and synthesised test signals,
-and writes WAVs plus a JSON log of grain triggers. `tools/analyze.py`
+and writes WAVs plus a JSON log of grain triggers. `tools/qa.py`
 checks NaN/Inf, peak, DC, click detection, onset timing against the grid,
-pitch against the scale, tail decay and silence, and draws spectrograms.
+pitch against the scale, aliasing, tail decay and silence, measures each
+behaviour and effect, renders every preset, and draws spectrograms.
 Unit tests cover the clock/scheduler, quantiser, grain window, capture
-buffer and every effect's stability. pluginval runs at strictness 10.
+buffer, every effect's stability, block-size invariance and fuzzed
+parameters. pluginval runs at strictness 10.
