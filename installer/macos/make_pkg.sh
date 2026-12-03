@@ -34,7 +34,7 @@ PKG="$OUT/Quicksilver-$VERSION-macOS.pkg"
 SIGN_ARGS=(); [ -n "${SIGN_PKG:-}" ] && SIGN_ARGS=(--sign "$SIGN_PKG")
 pkgbuild --root "$ROOT" --component-plist "$WORK/components.plist" --scripts "$HERE/scripts" \
          --identifier audio.meniscus.quicksilver.pkg --version "$VERSION" --install-location / \
-         "${SIGN_ARGS[@]}" "$PKG"
+         ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} "$PKG"
 
 # Manual-install zip with the same bundles.
 MAN="$WORK/Quicksilver-$VERSION-macOS-manual"
