@@ -43,7 +43,7 @@ cut, what to do next. Research and design are in RESEARCH.md and DESIGN.md.
 - [x] Liquid behaviours: Split & Merge, Roll, Bounce, Wobble, Tilt / Drift
 - [x] Pattern player (arp ×4, chord, 16-step sequence with ties and accents)
 - [x] Glitch lane (repeat ×3, reverse, tape drop, gate)
-- [x] Effects, macros, 41 factory presets, user presets, state
+- [x] Effects, macros, 109 factory presets (41 original + 68 in a second volume), user presets, state
 - [x] Offline host `am_render`, QA suite, unit tests, benchmark
 - [x] pluginval strictness 10
 - [x] Custom UI

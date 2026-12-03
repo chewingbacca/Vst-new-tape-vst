@@ -89,7 +89,7 @@ Drag the dish to tilt. Below: tabs for *Sound*, *Liquid*, *Pattern & Glitch*
 (step editors) and *Space*. Resizable. Preset browser with categories. The
 blob renderer and control widgets from Quicksilver are reused.
 
-## 7. Presets (40 planned, 41 built)
+## 7. Presets (40 planned, 41 built; expanded to 109 later)
 
 Bass 6 · Lead 5 · Pluck 6 · Bells & Keys 6 · Pads 6 · Stabs & Chords 4 ·
 Sequences (one-key loops, both chilled and upbeat) 5 · Glitch 2. Original

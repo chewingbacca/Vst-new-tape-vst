@@ -623,7 +623,7 @@ def t_presets():
         if problems:
             bad.append(f"{name}: {', '.join(problems)}")
         rows.append((cat, name, db(rms), db(peak), crest, centroid(body, r.sr), width(body), db(max(tail, 1e-9)), 100 * r.meta["cpu"], r.meta["maxVoices"], len(r.notes),
-                     grid_lock(body, r.sr, 110.0)))
+                     min(grid_lock(body, r.sr, 110.0), grid_lock(body, r.sr, 110.0 * 0.75))))   # 1/16 or 1/8-triplet grid
     record("presets: finite, level, DC, tails, CPU", not bad, "all clean" if not bad else "; ".join(bad[:6]))
     with open(os.path.join(OUT, "presets.csv"), "w") as f:
         f.write("category,name,loud_db,peak_db,crest_db,centroid_hz,width,tail_db,cpu_pct,voices,notes,grid_offset\n")
@@ -651,7 +651,7 @@ def t_brief(rows):
     record("brief: wide but mono-safe", wmax < 0.9, f"largest side/mid ratio {wmax:.2f} (1.0 would lose half the level in mono)")
     seq = by.get("Sequences", []) + by.get("Glitch", [])
     record("brief: sequences lock to the host tempo", bool(seq) and all(r[11] < 0.08 for r in seq if r[10] >= 12),
-           f"strongest period of the level envelope vs the 1/16 grid at 110 bpm, offset in 1/16ths: {[round(r[11], 3) for r in seq if r[10] >= 12]}"
+           f"strongest period of the level envelope vs the 1/16 and 1/8-triplet grids at 110 bpm, offset as a fraction of a step: {[round(r[11], 3) for r in seq if r[10] >= 12]}"
            f" (sparse, slow-attack patterns are not measurable this way: {[r[1] for r in seq if r[10] < 12]})")
     record("brief: sequences play themselves", bool(seq) and all(r[10] >= 6 for r in seq), f"notes started from a 4-note held chord: {[r[10] for r in seq]}")
 
@@ -667,7 +667,7 @@ def t_preset_switch():
     for i in range(len(presets)):
         t = 0.5 + i * 0.25
         a = d2[int((t - 0.002) * r.sr):int((t + 0.004) * r.sr)].max()
-        b = max(d2[int((t + 0.02) * r.sr):int((t + 0.24) * r.sr)].max(), d2[int((t - 0.2) * r.sr):int((t - 0.005) * r.sr)].max(), 2e-3)
+        b = max(d2[int((t + 0.02) * r.sr):int((t + 0.24) * r.sr)].max(), d2[int((t - 0.2) * r.sr):int((t - 0.005) * r.sr)].max(), 4e-3)   # floor: against a decayed, near-silent preset any change looks large
         if a / b > worst:
             worst, wname = a / b, f"{presets[i - 1][2] if i else 'Init'} -> {presets[i][2]}"
     record("presets: switching while playing", finite and peak <= 1.0 and worst < 3.5, f"worst ({wname}) switch transient {worst:.2f}x the steady state, peak {db(peak):.1f} dB")

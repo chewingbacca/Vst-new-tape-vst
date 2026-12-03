@@ -74,7 +74,7 @@ Outputs: `build/amalgam/Amalgam_artefacts/Release/VST3/Amalgam.vst3` and
    slower and heavier, **Chrome** brighter and glassier.
 4. Drag the blob's dish to tilt the sound (left/right: waveform and pan,
    up/down: brightness).
-5. Open the preset browser for the other 40 presets. Basses, leads, plucks,
+5. Open the preset browser for the other 108 presets. Basses, leads, plucks,
    bells, pads and stabs play like a normal synth; *Sequences* and *Glitch*
    presets play themselves from a held chord.
 
@@ -166,8 +166,8 @@ all-sound-off. 16 notes of polyphony; when they run out the oldest released
 note (or, failing that, the oldest held one) is faded over 2 ms and reused.
 
 ### Presets
-41 factory presets: Sequences 5, Glitch 2, Bass 6, Lead 5, Pluck 6, Bells &
-Keys 6, Pads 6, Stabs 4 and *Init*. User presets are saved as `.ampreset`
+109 factory presets: Sequences 15, Glitch 8, Bass 14, Lead 12, Pluck 14, Bells &
+Keys 14, Pads 15, Stabs 10, Textures 6 and *Init*. User presets are saved as `.ampreset`
 files from the browser, in the user application-data folder under
 `Meniscus Audio/Amalgam/Presets` (`%APPDATA%` on Windows, `~/Library` on
 macOS, `~/.config` on Linux).
