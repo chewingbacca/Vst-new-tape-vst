@@ -24,7 +24,9 @@ command -v ccache >/dev/null 2>&1 && EXTRA+=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccach
 cmake -S . -B build "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DQS_COPY_AFTER_BUILD=$INSTALL "${EXTRA[@]}"
 cmake --build build --config Release --parallel
 ctest --test-dir build --output-on-failure -C Release
-[ "$QA" = 1 ] && python3 tools/qa.py
+if [ "$QA" = 1 ]; then python3 tools/qa.py; python3 amalgam/tools/qa.py; fi
 echo
 echo "Built: build/Quicksilver_artefacts/Release/VST3/Quicksilver.vst3"
 echo "       build/Quicksilver_artefacts/Release/Standalone/"
+echo "       build/amalgam/Amalgam_artefacts/Release/VST3/Amalgam.vst3"
+echo "       build/amalgam/Amalgam_artefacts/Release/Standalone/"
