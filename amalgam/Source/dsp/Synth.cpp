@@ -40,9 +40,12 @@ void Synth::prepare (double sampleRate, int)
     srf = (float) sampleRate;
     clock.prepare (sr);
     const float controlRate = srf / (float) kControlInterval;
-    ctx.sr2 = srf * 2.0f;
+    // 2x oversampling at 44.1/48 kHz; at 88.2 kHz and above the base rate already leaves the
+    // same headroom above the audio band, so the voices run at the host rate.
+    os = srf < 70000.0f ? 2 : 1;
+    ctx.sr2 = srf * (float) os;
     ctx.controlRate = controlRate;
-    ctx.tickLen = 2 * kControlInterval;
+    ctx.tickLen = os * kControlInterval;
     for (auto& v : voices) v.prepare (ctx.sr2, controlRate);
     tilt.prepare (controlRate);
     tiltXs.setTime (0.03f, controlRate);
@@ -378,7 +381,7 @@ void Synth::renderVoices (int from, int to) noexcept
     {
         if (! v.isActive()) continue;
         v.advanceBounce (to - from, ctx);
-        v.render (busL + 2 * from, busR + 2 * from, 2 * (to - from), noiseRng);
+        v.render (busL + os * from, busR + os * from, os * (to - from), noiseRng);
         if (v.wantsRestart()) v.startPending (ctx, rng);
     }
 }
@@ -450,8 +453,8 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
         }
 
         // ---- render voices between events
-        std::fill (busL, busL + 2 * m, 0.0f);
-        std::fill (busR, busR + 2 * m, 0.0f);
+        std::fill (busL, busL + os * m, 0.0f);
+        std::fill (busR, busR + os * m, 0.0f);
         int pos = 0;
         for (int i = 0; i < ne; ++i)
         {
@@ -470,10 +473,10 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
         for (auto& pn : patNotes) if (pn.note >= 0) pn.remaining -= (double) m;
 
         // ---- drive (still oversampled), then down to the base rate
-        const float driveStep = (p.drive - driveS) / (float) (2 * m);
+        const float driveStep = (p.drive - driveS) / (float) (os * m);
         if (p.drive > 0.0f || driveS > 1.0e-4f)
         {
-            for (int i = 0; i < 2 * m; ++i)
+            for (int i = 0; i < os * m; ++i)
             {
                 driveS += driveStep;
                 const float g = 1.0f + 7.0f * driveS;
@@ -486,8 +489,8 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
         driveS = p.drive;
         float* l = outL + done;
         float* r = outR + done;
-        decL.process (busL, l, m);
-        decR.process (busR, r, m);
+        if (os == 2) { decL.process (busL, l, m); decR.process (busR, r, m); }
+        else { std::copy (busL, busL + m, l); std::copy (busR, busR + m, r); }
 
         // ---- glitch lane and effects
         glitch.process (l, r, m, clock, p);

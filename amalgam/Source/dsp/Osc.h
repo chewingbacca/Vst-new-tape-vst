@@ -8,9 +8,16 @@ namespace am
 using namespace qs;
 
 /// sin(2*pi*x) for any x; parabolic approximation with one correction step (error < 0.1 %).
+/// Branch-light floor for audio-range values (std::floor is a library call without SSE4.1).
+inline float fastFloor (float x) noexcept
+{
+    const int i = (int) x;
+    return (float) (i - (x < (float) i ? 1 : 0));
+}
+
 inline float fastSin01 (float x) noexcept
 {
-    x -= std::floor (x + 0.5f);                       // [-0.5, 0.5)
+    x -= fastFloor (x + 0.5f);                        // [-0.5, 0.5)
     const float y = x * (8.0f - 16.0f * std::abs (x));
     return y * (0.775f + 0.225f * std::abs (y));
 }
@@ -22,7 +29,7 @@ inline float polyBlep (float ph, float dt) noexcept
     return 0.0f;
 }
 
-inline float wrap01 (float x) noexcept { return x - std::floor (x); }
+inline float wrap01 (float x) noexcept { return x - fastFloor (x); }
 inline float sawBl (float ph, float dt) noexcept { return 2.0f * ph - 1.0f - polyBlep (ph, dt); }
 inline float triNaive (float ph) noexcept { const float t = wrap01 (ph + 0.25f); return 1.0f - 4.0f * std::abs (t - 0.5f); }
 inline float pulseBl (float ph, float dt, float width) noexcept { return sawBl (ph, dt) - sawBl (wrap01 (ph + width), dt); }
@@ -30,11 +37,26 @@ inline float pulseBl (float ph, float dt, float width) noexcept { return sawBl (
 /// Continuous shape: 0 sine, 1 triangle, 2 saw, 3 square, 4 narrow pulse. ph in [0,1).
 inline float morphOsc (float ph, float dt, float shape) noexcept
 {
-    if (shape < 1.0f) return lerp (fastSin01 (ph), triNaive (ph), shape);
-    if (shape < 2.0f) return lerp (triNaive (ph), sawBl (ph, dt), shape - 1.0f);
-    if (shape < 3.0f) return lerp (sawBl (ph, dt), pulseBl (ph, dt, 0.5f), shape - 2.0f);
-    const float f = std::min (shape - 3.0f, 1.0f);
-    return pulseBl (ph, dt, 0.5f - 0.38f * f) * (1.0f + 0.5f * f);
+    const int seg = (int) shape;
+    const float fr = shape - (float) seg;
+    if (fr < 1.0e-4f)                                  // exactly on a basic waveform: the common case
+    {
+        switch (seg)
+        {
+            case 0:  return fastSin01 (ph);
+            case 1:  return triNaive (ph);
+            case 2:  return sawBl (ph, dt);
+            case 3:  return pulseBl (ph, dt, 0.5f);
+            default: return pulseBl (ph, dt, 0.12f) * 1.5f;
+        }
+    }
+    switch (seg)
+    {
+        case 0:  return lerp (fastSin01 (ph), triNaive (ph), fr);
+        case 1:  return lerp (triNaive (ph), sawBl (ph, dt), fr);
+        case 2:  return lerp (sawBl (ph, dt), pulseBl (ph, dt, 0.5f), fr);
+        default: return pulseBl (ph, dt, 0.5f - 0.38f * fr) * (1.0f + 0.5f * fr);
+    }
 }
 
 /// Smooth sine wavefolder. amount 0 is clean; more folds add glossy upper partials.
@@ -99,10 +121,9 @@ struct Svf
 {
     float s1 = 0.0f, s2 = 0.0f;
     void reset() noexcept { s1 = s2 = 0.0f; }
-    /// returns low, band, high through references
-    void process (float x, float g, float k, float& lp, float& bp, float& hp) noexcept
+    /// a1 = 1 / (1 + g (g + k)), shared by both channels. Returns low, band, high.
+    void process (float x, float g, float k, float a1, float& lp, float& bp, float& hp) noexcept
     {
-        const float a1 = 1.0f / (1.0f + g * (g + k));
         hp = (x - (g + k) * s1 - s2) * a1;
         const float v1 = g * hp;
         bp = v1 + s1;

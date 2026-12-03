@@ -88,3 +88,6 @@ endif()
 if(QS_BUILD_TOOLS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tools/ui_snapshot/CMakeLists.txt)
     add_subdirectory(tools/ui_snapshot)
 endif()
+
+# ---- Amalgam (synthesizer) ---------------------------------------------------
+add_subdirectory(amalgam)

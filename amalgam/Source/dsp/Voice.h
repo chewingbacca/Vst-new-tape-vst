@@ -51,6 +51,7 @@ inline float glideShape (float u, float curve) noexcept
 class Voice
 {
 public:
+    static constexpr int kMaxRender = 2 * kControlInterval;
     void prepare (float sampleRate2, float controlRate)
     {
         sr2 = sampleRate2;
@@ -247,31 +248,64 @@ public:
         if (! active) return;
         const int nd = numDroplets;
         float peak = 0.0f;
+
+        // Oscillators first, one droplet at a time, into a local stereo buffer.
+        float bufL[kMaxRender], bufR[kMaxRender], rsA[kMaxRender], rsB[kMaxRender], rFm[kMaxRender], rFo[kMaxRender], rLa[kMaxRender], rLb[kMaxRender];
+        n = std::min (n, kMaxRender);
         for (int s = 0; s < n; ++s)
         {
-            const float sA = shapeA.next(), sB = shapeB.next(), fmD = fm.next(), fo = fold.next();
-            const float la = lvlA.next(), lb = lvlB.next();
-            float l = 0.0f, r = 0.0f;
-            for (int i = 0; i < nd; ++i)
-            {
-                const float b = morphOsc (phB[i], incB[i], sB);
-                const float a = morphOsc (wrap01 (phA[i] + fmD * b), incA[i], sA);
-                const float x = sheenFold (la * a + lb * b, fo);
-                l += x * panL[i].next();
-                r += x * panR[i].next();
-                phA[i] += incA[i]; if (phA[i] >= 1.0f) phA[i] -= 1.0f;
-                phB[i] += incB[i]; if (phB[i] >= 1.0f) phB[i] -= 1.0f;
-            }
+            rsA[s] = shapeA.next(); rsB[s] = shapeB.next(); rFm[s] = fm.next(); rFo[s] = fold.next();
+            rLa[s] = lvlA.next(); rLb[s] = lvlB.next();
             const float mono = lvlSub.next() * fastSin01 (subPh) + lvlNoise.next() * noiseRng.bi() * 0.7f;
             subPh += subInc; if (subPh >= 1.0f) subPh -= 1.0f;
-            l += mono; r += mono;
+            bufL[s] = mono; bufR[s] = mono;
+        }
+        const bool useB = lvlB.y > 0.0f || lvlB.d != 0.0f || fm.y > 0.0f || fm.d != 0.0f || rLb[0] > 0.0f || rFm[0] > 0.0f;
+        for (int i = 0; i < nd; ++i)
+        {
+            float pa = phA[i], pb = phB[i];
+            const float ia = incA[i], ib = incB[i];
+            float gl = panL[i].y, gr = panR[i].y;
+            const float dl = panL[i].d, dr = panR[i].d;
+            if (useB)
+            {
+                for (int s = 0; s < n; ++s)
+                {
+                    const float b = morphOsc (pb, ib, rsB[s]);
+                    const float a = morphOsc (wrap01 (pa + rFm[s] * b), ia, rsA[s]);
+                    const float x = sheenFold (rLa[s] * a + rLb[s] * b, rFo[s]);
+                    gl += dl; gr += dr;
+                    bufL[s] += x * gl; bufR[s] += x * gr;
+                    pa += ia; if (pa >= 1.0f) pa -= 1.0f;
+                    pb += ib; if (pb >= 1.0f) pb -= 1.0f;
+                }
+            }
+            else
+            {
+                for (int s = 0; s < n; ++s)
+                {
+                    const float x = sheenFold (rLa[s] * morphOsc (pa, ia, rsA[s]), rFo[s]);
+                    gl += dl; gr += dr;
+                    bufL[s] += x * gl; bufR[s] += x * gr;
+                    pa += ia; if (pa >= 1.0f) pa -= 1.0f;
+                }
+                pb = wrap01 (pb + ib * (float) n);
+            }
+            phA[i] = pa; phB[i] = pb;
+            panL[i].y = gl; panR[i].y = gr;
+        }
+
+        for (int s = 0; s < n; ++s)
+        {
+            float l = bufL[s], r = bufR[s];
 
             const float g = gRamp.next(), k = kRamp.next();
             const float wl = wLp.next(), wb = wBp.next(), wh = wHp.next();
+            const float a1 = 1.0f / (1.0f + g * (g + k));
             float lp, bp, hp;
-            svf[0].process (l, g, k, lp, bp, hp);
+            svf[0].process (l, g, k, a1, lp, bp, hp);
             l = wl * lp + wb * bp + wh * hp;
-            svf[1].process (r, g, k, lp, bp, hp);
+            svf[1].process (r, g, k, a1, lp, bp, hp);
             r = wl * lp + wb * bp + wh * hp;
 
             const float td = tubeDelay.next(), tm = tubeMix.next();

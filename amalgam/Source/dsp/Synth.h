@@ -58,7 +58,7 @@ private:
     double sr = 48000.0;
     float srf = 48000.0f;
     int64_t now = 0;
-    int tickPhase = 0, chunkStart = 0;
+    int tickPhase = 0, chunkStart = 0, os = 2;
     bool firstBlock = true;
 
     Clock clock;
