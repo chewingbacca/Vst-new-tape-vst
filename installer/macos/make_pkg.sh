@@ -22,10 +22,13 @@ done
 
 # Install exactly where staged, never "relocate" to another copy found on disk.
 pkgbuild --analyze --root "$ROOT" "$WORK/components.plist"
-n=$(/usr/libexec/PlistBuddy -c "Print" "$WORK/components.plist" | grep -c "BundleIsRelocatable" || true)
-for ((i = 0; i < n; i++)); do
-  /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$WORK/components.plist"
+PB=/usr/libexec/PlistBuddy
+for ((i = 0; i < 16; i++)); do
+  "$PB" -c "Print :$i:RootRelativeBundlePath" "$WORK/components.plist" >/dev/null 2>&1 || break
+  "$PB" -c "Set :$i:BundleIsRelocatable false" "$WORK/components.plist" 2>/dev/null \
+    || "$PB" -c "Add :$i:BundleIsRelocatable bool false" "$WORK/components.plist"
 done
+cat "$WORK/components.plist"
 
 PKG="$OUT/Quicksilver-$VERSION-macOS.pkg"
 SIGN_ARGS=(); [ -n "${SIGN_PKG:-}" ] && SIGN_ARGS=(--sign "$SIGN_PKG")
