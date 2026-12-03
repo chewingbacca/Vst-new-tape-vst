@@ -9,3 +9,4 @@ compile_commands.json
 .claude/
 !docs/screenshots/*.png
 !amalgam/docs/screenshots/*.png
+!spool/docs/screenshots/*.png
