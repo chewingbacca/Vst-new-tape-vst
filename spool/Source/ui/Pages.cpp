@@ -636,13 +636,13 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const float x = plot.getX() + step * ((float) i + 0.5f);
-            const float h = juce::jmax (1.5f, half * level * (i == 0 ? 1.0f : 0.25f + 0.75f * mix));
+            const float h = juce::jmax (1.5f, half * level * (i == 0 ? 1.0f : 0.45f + 0.55f * mix));
             // ping-pong: odd repeats lean to one side, even ones to the other
             const float side = i == 0 ? 0.0f : ((i & 1) != 0 ? -1.0f : 1.0f) * width;
             const float up = h * (1.0f + 0.7f * side) * 0.58f, down = h * (1.0f - 0.7f * side) * 0.58f;
             const float dull = i == 0 ? 0.0f : 1.0f - std::pow (0.35f + 0.65f * tone, (float) i * 0.6f);
             g.setColour (i == 0 ? col::ink : c.interpolatedWith (col::lineStrong, dull * 0.8f));
-            g.fillRoundedRectangle (x - 2.0f, plot.getCentreY() - up, 4.0f, up + down, 2.0f);
+            g.fillRoundedRectangle (x - 2.5f, plot.getCentreY() - up, 5.0f, up + down, 2.5f);
             level *= i == 0 ? 0.85f : fb;
         }
     }
@@ -656,7 +656,7 @@ private:
         const float size = juce::jlimit (0.0f, 1.0f, raw ("rev_size") + S * 0.4f), shimmer = raw ("rev_shimmer");
         const bool on = mix > 0.0005f;
         const auto c = on ? accent : col::lineStrong;
-        // level in dB over time: 60 dB of fall across the plot's height, 0..8 s across its width
+        // level over time, 0..8 s across the plot (stretched towards the start)
         juce::Path p;
         const int n = 60;
         const float pre = 0.02f + 0.07f * size;
@@ -664,7 +664,7 @@ private:
         {
             const float x = (float) i / (float) n;
             const float t = std::pow (x, 1.6f) * 8.0f;
-            float y = t < pre * 8.0f ? t / (pre * 8.0f) : 1.0f - juce::jmin (1.0f, (t - pre * 8.0f) / decay);
+            float y = t < pre * 8.0f ? t / (pre * 8.0f) : std::exp (-3.2f * (t - pre * 8.0f) / decay);
             y = juce::jlimit (0.0f, 1.0f, y);
             const juce::Point<float> pt (plot.getX() + plot.getWidth() * x, plot.getBottom() - (plot.getHeight() - 2.0f) * y);
             if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);

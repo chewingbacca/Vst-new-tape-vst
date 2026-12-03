@@ -41,7 +41,7 @@ namespace col
         if (c.contains ("lead"))    return juce::Colour (0xffe2327c);   // magenta
         if (c.contains ("texture")) return juce::Colour (0xff8a5cf0);   // violet
         if (c.contains ("splice"))  return juce::Colour (0xffc7a100);   // brass
-        if (c.contains ("util"))    return juce::Colour (0xffa8623a);   // bronze
+        if (c.contains ("util"))    return juce::Colour (0xffe0621c);   // burnt orange
         return copper;
     }
 
@@ -49,7 +49,9 @@ namespace col
     inline juce::Colour pitchClass (int note) noexcept
     {
         const int pc = ((note % 12) + 12) % 12;
-        return juce::Colour::fromHSV ((float) ((pc * 7) % 12) / 12.0f, 0.78f, 0.96f, 1.0f);   // circle of fifths
+        // circle of fifths, starting at azure so that no note wears the record head's red
+        const float hue = 0.56f + (float) ((pc * 7) % 12) / 12.0f * 0.84f;
+        return juce::Colour::fromHSV (hue - std::floor (hue), 0.70f, 0.94f, 1.0f);
     }
 
     /// One colour per splice type (index = sp::SpliceType).

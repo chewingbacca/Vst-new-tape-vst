@@ -359,7 +359,7 @@ void Stage::computeLights()
         {
             const int c = juce::jlimit (0, kCols - 1, (int) ((l.x.x / halfW + 1.0f) * 0.5f * (float) kCols));
             const int r = juce::jlimit (0, kRows - 1, (int) (l.z.x / floorDepth * (float) kRows));
-            addLight (c, r, l.printing ? col::record : col::pitchClass (l.note), 0.16f + 0.30f * l.level + 0.3f * l.flash);
+            addLight (c, r, l.printing ? col::record : col::pitchClass (l.note), (l.printing ? 0.22f : 0.10f) + 0.18f * l.level + 0.3f * l.flash);
         }
 
     // splice: the firing step flashes in the colour of its edit, stray tiles flicker
@@ -372,7 +372,7 @@ void Stage::computeLights()
         for (int k = 0; k < 7; ++k)
         {
             const int c = (int) (rnd() * (float) kCols), r = (int) (rnd() * (float) kRows);
-            addLight (c, r, (k & 1) != 0 ? gc : col::ink, spliceGlow * (0.25f + 0.5f * rnd()));
+            addLight (c, r, (k & 1) != 0 ? gc : col::inkSoft, spliceGlow * ((k & 1) != 0 ? 0.25f + 0.5f * rnd() : 0.12f + 0.2f * rnd()));
         }
     }
 }
@@ -381,7 +381,7 @@ void Stage::computeLights()
 float Stage::ribbonHeight (const Loop& l) const noexcept
 {
     // worn tape is thinner
-    return (7.0f + 0.21f * l.r.x) * (1.0f - 0.52f * l.tarnish);
+    return (10.0f + 0.30f * l.r.x) * (1.0f - 0.46f * l.tarnish);
 }
 
 Stage::Sample Stage::sampleLoop (const Loop& l, float s, float height) const noexcept
@@ -455,9 +455,21 @@ void Stage::drawLoopShadow (juce::Graphics& g, const Loop& l, float height) cons
 
 void Stage::drawLoopHalf (juce::Graphics& g, const Loop& l, bool back, float height, float alpha) const
 {
+    if (! back)
+    {
+        // the glossy floor mirrors the near half faintly
+        juce::Path mirror;
+        bandPath (mirror, l, -0.25f, 0.25f, height, -0.55f, 0.0f);
+        const auto mb = mirror.getBounds();
+        const float y0 = sampleLoop (l, 0.0f, height).floor.y;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff7d8898).withAlpha (0.20f * alpha * (1.0f - 0.6f * l.tarnish)), 0.0f, y0 - height * 0.2f,
+                                                 juce::Colour (0xff7d8898).withAlpha (0.0f), 0.0f, mb.getBottom(), false));
+        g.fillPath (mirror);
+    }
+
     // the half's extent in s, and the places where printed tape meets blank tape
     const float lo = back ? 0.25f : -0.25f, hi = back ? 0.75f : 0.25f;
-    float cuts[5];
+    float cuts[6];
     int numCuts = 0;
     cuts[numCuts++] = lo;
     if (l.printing)
@@ -467,7 +479,9 @@ void Stage::drawLoopHalf (juce::Graphics& g, const Loop& l, bool back, float hei
             if (c > lo + 0.004f && c < hi - 0.004f && std::abs (c) > 0.004f) cuts[numCuts++] = c;
     }
     cuts[numCuts++] = hi;
-    std::sort (cuts, cuts + numCuts);
+    for (int i = 1; i < numCuts; ++i)          // a handful of values: insertion sort
+        for (int j = i; j > 0 && cuts[j] < cuts[j - 1]; --j)
+            std::swap (cuts[j], cuts[j - 1]);
 
     const float xl = sampleLoop (l, 0.75f, height).floor.x, xr = sampleLoop (l, 0.25f, height).floor.x;
     const float pad = (xr - xl) * 0.02f + 1.0f;
@@ -486,7 +500,7 @@ void Stage::drawLoopHalf (juce::Graphics& g, const Loop& l, bool back, float hei
         if (printed)
         {
             // the far half shows the inside of the ribbon: the same room, mirrored and in shade
-            g.setGradientFill (chrome (xl - pad, xr + pad, back ? -shift : shift, l.tarnish, tint, isIdle ? 0.0f : 0.16f + 0.10f * l.level,
+            g.setGradientFill (chrome (xl - pad, xr + pad, back ? -shift : shift, l.tarnish, tint, isIdle ? 0.0f : 0.10f + 0.08f * l.level,
                                        back ? 0.30f : 0.0f, alpha, back));
             g.fillPath (p);
             // lower part of the strip reflects the floor: darker, and warm when the tiles light up
@@ -494,6 +508,14 @@ void Stage::drawLoopHalf (juce::Graphics& g, const Loop& l, bool back, float hei
             bandPath (lower, l, s0, s1, height, 0.0f, 0.44f);
             g.setColour (juce::Colour (0xff1f2530).withAlpha ((back ? 0.10f : 0.16f) * alpha * (1.0f - 0.5f * l.tarnish)));
             g.fillPath (lower);
+            if (! back)
+            {
+                // a soft specular streak along the strip
+                bandPath (lower, l, s0, s1, height, 0.60f, 0.78f);
+                g.setColour (juce::Colours::white.withAlpha (0.30f * alpha * (1.0f - l.tarnish)));
+                g.fillPath (lower);
+                bandPath (lower, l, s0, s1, height, 0.0f, 0.44f);
+            }
             const float warm = juce::jlimit (0.0f, 1.0f, (1.0f - pulse.x) * 0.5f + l.flash * 0.5f);
             if (warm > 0.02f)
             {
@@ -504,17 +526,17 @@ void Stage::drawLoopHalf (juce::Graphics& g, const Loop& l, bool back, float hei
         else
         {
             // blank tape waiting for the record head
-            g.setColour (juce::Colour (back ? 0xffcfd5dd : 0xffe6eaef).withAlpha (0.82f * alpha));
+            g.setColour (juce::Colour (back ? 0xffc3cad4 : 0xffdde2e9).withAlpha (0.88f * alpha));
             g.fillPath (p);
         }
 
         // edges: a bright lip on top, a hairline where the strip meets the floor
         juce::Path edge;
         bandPath (edge, l, s0, s1, height, 1.0f, 1.0f);
-        g.setColour ((printed ? juce::Colours::white : juce::Colour (0xfff7f9fb)).withAlpha ((back ? 0.55f : 0.95f) * alpha * (1.0f - 0.6f * l.tarnish)));
+        g.setColour ((printed ? juce::Colours::white : col::lineStrong).withAlpha ((back ? 0.55f : 0.95f) * alpha * (1.0f - 0.6f * l.tarnish)));
         g.strokePath (edge, juce::PathStrokeType (back ? 0.8f : 1.1f, juce::PathStrokeType::curved));
         bandPath (edge, l, s0, s1, height, 0.0f, 0.0f);
-        g.setColour (col::ink.withAlpha ((printed ? 0.55f : 0.22f) * alpha));
+        g.setColour (col::ink.withAlpha ((printed ? 0.55f : 0.36f) * alpha));
         g.strokePath (edge, juce::PathStrokeType (0.8f, juce::PathStrokeType::curved));
     }
 
@@ -865,13 +887,14 @@ void Stage::paint (juce::Graphics& g)
             for (int k = 0; k < 3; ++k)
             {
                 const float bandH = 5.0f + 14.0f * rnd();
-                const float y = inner.getY() + rnd() * (inner.getHeight() - bandH);
+                const float yTop = grid[0][kRows].y, yBottom = grid[0][0].y + kSlabThickness;
+                const float y = yTop + rnd() * juce::jmax (1.0f, yBottom - yTop - bandH);
                 const float dx = (rnd() - 0.5f) * 30.0f * spliceGlow;
                 juce::Graphics::ScopedSaveState band (g);
                 g.reduceClipRegion (juce::Rectangle<float> (inner.getX(), y, inner.getWidth(), bandH).toNearestInt());
                 g.setOpacity (1.0f);
                 g.drawImageTransformed (floorImage, t.translated (dx, 0.0f));
-                g.setColour (col::splice (spliceKind).withAlpha (0.14f));
+                g.setColour (col::splice (spliceKind).withAlpha (0.10f));
                 g.fillRect (inner.getX(), y, inner.getWidth(), bandH);
             }
 
