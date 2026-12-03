@@ -629,6 +629,8 @@ def t_brief(rows):
     record("brief: pads are wide", med("Pads", 6) > 0.3 and med("Pads", 6) > med("Bass", 6), f"Pads side/mid {med('Pads', 6):.2f}")
     record("brief: bells / plucks brighter than pads", max(med("Bells & Keys", 5), med("Pluck", 5)) > med("Pads", 5) * 0.9,
            f"Bells {med('Bells & Keys', 5):.0f} Hz, Pluck {med('Pluck', 5):.0f} Hz, Pads {med('Pads', 5):.0f} Hz")
+    wmax = max(r[6] for r in rows)
+    record("brief: wide but mono-safe", wmax < 0.9, f"largest side/mid ratio {wmax:.2f} (1.0 would lose half the level in mono)")
     seq = by.get("Sequences", []) + by.get("Glitch", [])
     record("brief: sequences play themselves", bool(seq) and all(r[10] >= 6 for r in seq), f"notes started from a 4-note held chord: {[r[10] for r in seq]}")
 

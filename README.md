@@ -13,13 +13,17 @@ editor is a reflective blob that draws the grain cloud as it plays.
 
 ![Quicksilver](docs/screenshots/main.png)
 
+> **Also in this repository: [Amalgam](amalgam/README.md)** — a liquid-metal
+> synthesizer (instrument) built on the same effects. It builds with the same
+> command and ships in the same installer downloads.
+
 ## Install (Windows and macOS)
 
 Installers are built by GitHub Actions on every push
 (`.github/workflows/build.yml`). To get them: open the repository's
 **Actions** tab, pick the latest green **Build installers** run, and download
-the **Quicksilver-Windows** or **Quicksilver-macOS** artifact at the bottom of
-the page. Pushing a tag such as `v1.0.0` also publishes them as a GitHub
+the **Installers-Windows** or **Installers-macOS** artifact at the bottom of
+the page (each holds the Quicksilver and the Amalgam installer). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
 Release.
 
 **Windows (64-bit)** — run `Quicksilver-<version>-Windows-Setup.exe`. It
