@@ -13,9 +13,11 @@ editor is a reflective blob that draws the grain cloud as it plays.
 
 ![Quicksilver](docs/screenshots/main.png)
 
-> **Also in this repository: [Amalgam](amalgam/README.md)** — a liquid-metal
-> synthesizer (instrument) built on the same effects. It builds with the same
-> command and ships in the same installer downloads.
+> **Also in this repository** — two instruments in the same series, built on
+> the same effects, with the same build command and installer downloads:
+> **[Amalgam](amalgam/README.md)**, a liquid-metal synthesizer, and
+> **[Spool](spool/README.md)**, a tape-loop synthesizer where every note is a
+> loop of "mercury tape" that wears as it plays.
 
 ## Install (Windows and macOS)
 
@@ -23,7 +25,7 @@ Installers are built by GitHub Actions on every push
 (`.github/workflows/build.yml`). To get them: open the repository's
 **Actions** tab, pick the latest green **Build installers** run, and download
 the **Installers-Windows** or **Installers-macOS** artifact at the bottom of
-the page (each holds the Quicksilver and the Amalgam installer). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
+the page (each holds the Quicksilver, Amalgam and Spool installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
 Release.
 
 **Windows (64-bit)** — run `Quicksilver-<version>-Windows-Setup.exe`. It
