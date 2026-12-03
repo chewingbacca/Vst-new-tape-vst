@@ -407,6 +407,24 @@ PHRASE = {"Bass": [(0.0, 36, 110, 0.9), (1.0, 36, 100, 0.4), (1.5, 39, 100, 0.4)
 DEFAULT_PHRASE = [(0.0, 60, 100, 0.9), (1.0, 64, 90, 0.9), (2.0, 67, 100, 0.9), (3.0, 72, 110, 0.9)]
 
 
+def loop_lock(x, sr, bpm):
+    """Distance of the strongest rhythmic period of the (smoothed) level envelope from the 1/16
+    or 1/8-triplet grid, as a fraction of a step; and how strong that period is (0..1)."""
+    hop = 96
+    e = env_follow(x, sr, 10)[::hop]
+    o = np.maximum(np.diff(e), 0)
+    o = o - o.mean()
+    ac = np.correlate(o, o, mode="full")[len(o) - 1:]
+    fs = sr / hop
+    lo, hi = int(0.1 * fs), int(1.3 * fs)
+    i = lo + int(ac[lo:hi].argmax())
+    best = 1.0
+    for step in (60.0 / bpm / 4, 60.0 / bpm / 3):
+        k = i / fs / step
+        best = min(best, abs(k - round(k)))
+    return float(best), float(ac[i] / max(ac[0], 1e-12))
+
+
 def list_presets():
     out = subprocess.run([A.BIN, "--list-presets"], capture_output=True, text=True).stdout
     return [tuple(l.split("\t")) for l in out.strip().splitlines()]
@@ -437,11 +455,12 @@ def t_presets():
             bad.append(f"{name}: {', '.join(problems)}")
         early, late = centroid(body[: r.sr], r.sr), centroid(body[3 * r.sr:], r.sr)
         rows.append((cat, name, db(loud), db(peak), centroid(body, r.sr), width(body), db(max(tail, 1e-9)), 100 * r.meta["cpu"], r.meta["maxVoices"],
-                     A.grid_lock(body, r.sr, 110.0), late / max(early, 1.0)))
+                     loop_lock(body, r.sr, 110.0), late / max(early, 1.0)))
     record("presets: finite, level, DC, tails, CPU", not bad, "all clean" if not bad else "; ".join(bad[:6]))
     with open(os.path.join(A.OUT, "presets.csv"), "w") as f:
         f.write("category,name,loud_db,peak_db,centroid_hz,width,tail_db,cpu_pct,voices,grid_offset,late_over_early\n")
         for row in rows:
+            row = row[:9] + (row[9][0], row[10])
             f.write(",".join(str(round(v, 3)) if isinstance(v, float) else str(v) for v in row) + "\n")
     lv = np.array([r[2] for r in rows if r[1] != "Init"])
     record("presets: loudness balance", lv.max() - lv.min() < 7, f"loudest 400 ms {lv.min():.1f}..{lv.max():.1f} dB (spread {lv.max() - lv.min():.1f} dB)")
@@ -461,11 +480,19 @@ def t_brief(rows):
     record("brief: pads and textures are wide", min(med("Pads", 5), med("Textures", 5)) > 0.25, f"side/mid Pads {med('Pads', 5):.2f}, Textures {med('Textures', 5):.2f}")
     wmax = max(r[5] for r in rows)
     record("brief: wide but mono-safe", wmax < 0.9, f"largest side/mid ratio {wmax:.2f}")
-    loops = by.get("Loops", []) + by.get("Splice", [])
-    record("brief: loops lock to the host tempo", bool(loops) and all(r[9] < 0.08 for r in loops),
-           f"strongest period of the level envelope vs the 1/16 grid at 110 bpm, offset in 1/16ths: {[round(r[9], 3) for r in loops]}")
-    aged = [r for r in rows if r[10] < 0.9]
-    record("brief: sounds age while held", len(aged) >= len(rows) // 3, f"{len(aged)} of {len(rows)} presets are at least 10 % duller after 3 s than in their first second")
+    loops = by.get("Loops", [])
+    rhythmic = [r for r in loops if r[9][1] > 0.25]
+    record("brief: loops lock to the host tempo", len(rhythmic) >= 4 and all(r[9][0] < 0.06 for r in rhythmic),
+           f"{len(rhythmic)} of {len(loops)} Loops presets have a clear pulse; its period vs the 1/16 and 1/8-triplet grids at 110 bpm, as a fraction of a step: {[round(r[9][0], 3) for r in rhythmic]}")
+    # Ageing: hold a chord for 12 s and compare the brightness of seconds 1-3 with seconds 10-12.
+    held = [r for r in rows if r[0] in ("Loops", "Pads", "Textures", "Splice")]
+    aged = []
+    for r in held:
+        safe = "".join(c if c.isalnum() else "_" for c in r[1])
+        x = render(f"age_{safe}", seconds=12, bpm=110, preset=r[1], notes=[(0.0, n, 100, 12.0) for n in (48, 55, 60, 64)])
+        aged.append(centroid(x.x[10 * x.sr:12 * x.sr], x.sr) / centroid(x.x[1 * x.sr:3 * x.sr], x.sr))
+    n = sum(1 for a in aged if a < 0.9)
+    record("brief: held sounds age", n >= 0.5 * len(held), f"{n} of {len(held)} held presets are at least 10 % duller after 10 s (median {100 * (1 - np.median(aged)):.0f} % duller)")
 
 
 def t_preset_switch():

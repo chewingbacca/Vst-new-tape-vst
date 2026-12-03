@@ -137,15 +137,29 @@ public:
 
         // ---- heads
         nHeads = clampv (p.heads, 1, kMaxHeads);
-        if (! printing && ! snap) splitT = std::min (1.0f, splitT + 1.0f / (std::max (0.02f, p.splitTime) * controlRate));
-        splitEnv = smoothstep (splitT) * clampv (p.splitAmount, 0.0f, 1.0f);
+        // Split: after the print the extra heads change speed to reach other notes of the scale.
+        // The amount picks how far out they go, always landing on a scale note.
+        {
+            const float amt = clampv (p.splitAmount, 0.0f, 1.0f);
+            const float k = (printing || snap) ? 0.0f : 1.0f - std::exp (-4.0f / (std::max (0.02f, p.splitTime) * controlRate));
+            float mx = 0.0f, mxT = 0.0f;
+            for (int h = 1; h < kMaxHeads; ++h)
+            {
+                const int deg = (int) std::lround (amt * (float) splitDeg[h]);
+                const float tgt = (float) (noteOfDegree (baseDeg + deg, p.key, p.scale) - noteOfDegree (baseDeg, p.key, p.scale));
+                splitCur[h] += k * (tgt - splitCur[h]);
+                if (std::abs (tgt - splitCur[h]) < 0.002f) splitCur[h] = tgt;
+                mx = std::max (mx, std::abs (splitCur[h])); mxT = std::max (mxT, std::abs (tgt));
+            }
+            splitEnv = mxT > 0.0f ? clampv (mx / mxT, 0.0f, 1.0f) * amt : 0.0f;
+        }
         static constexpr float kDet[kMaxHeads] = { 0.0f, 1.0f, -1.0f, 0.5f };
         static constexpr float kPan[kMaxHeads] = { 0.0f, -1.0f, 1.0f, -0.4f };
         const float lev = std::max (0.0f, 1.0f + c.lfo * p.lfoToLevel) * 0.5f * lerp (1.0f, velocity * velocity, p.velSens) / std::sqrt ((float) nHeads);
         for (int h = 0; h < kMaxHeads; ++h)
         {
             auto& hd = head[h];
-            const float semis = speedNow + splitEnv * (float) splitSemis[h] + kDet[h] * p.headDetune * 0.01f;
+            const float semis = speedNow + splitCur[h] + kDet[h] * p.headDetune * 0.01f;
             hd.speed.begin (std::exp2 (semis * (1.0f / 12.0f)), n);
             const float on = h < nHeads ? 1.0f : 0.0f;
             const float pan = clampv (kPan[h] * p.spread + c.tiltX * p.tiltToPan, -1.0f, 1.0f);
@@ -163,14 +177,15 @@ public:
         // ---- wow and flutter: a bounded position error, part shared (capstan), part this voice's own
         wowPh += p.wowRate * wowRateMul / controlRate; wowPh -= std::floor (wowPh);
         fluPh += 9.3f * fluRateMul / controlRate; fluPh -= std::floor (fluPh);
-        const float own = clampv (p.drift, 0.0f, 1.0f);
-        const float wowPos = lerp (c.wowShared, fastSin01 (wowPh), own);            // -1..1
-        const float fluPos = lerp (c.flutterShared, fastSin01 (fluPh), own);
         // depth as peak speed deviation: 1.0 -> 1.2 % wow, 0.35 % flutter
         const float wowAmp = std::min (0.012f * p.wow * sr / (kTwoPi * std::max (0.05f, p.wowRate)), 0.2f * (float) loopLen);
         const float fluAmp = 0.0035f * p.flutter * sr / (kTwoPi * 9.3f);
         // The error only ever delays (a head cannot read ahead of the record head) and is faded in
         // from zero, so the first sample of a note is on time.
+        ownS += (depthSnap ? 1.0f : 1.0f - std::exp (-1.0f / (0.25f * controlRate))) * (clampv (p.drift, 0.0f, 1.0f) - ownS);
+        const float own = ownS;
+        const float wowPos = lerp (c.wowShared, fastSin01 (wowPh), own);            // -1..1
+        const float fluPos = lerp (c.flutterShared, fastSin01 (fluPh), own);
         // depth changes are slewed (about 0.25 s): a jump in depth would be a jump in tape position
         const float dk = depthSnap ? 1.0f : 1.0f - std::exp (-1.0f / (0.25f * controlRate));
         depthSnap = false;
@@ -182,7 +197,7 @@ public:
         const float toneHz = clampv (p.tone * std::exp2 (c.tiltY * p.tiltToTone * 2.0f), 300.0f, 0.45f * sr);
         toneS = snap ? toneHz : toneS * std::pow (toneHz / toneS, 1.0f - std::exp (-1.0f / (0.012f * controlRate)));
         toneL.setCutoff (toneS, sr); toneR.a = toneL.a;
-        wearK = 0.5f * p.wear * p.wear;
+        wearK = 0.8f * p.wear * std::sqrt (p.wear);
         const float perPass = 1.0f - 0.6f * p.fade * p.fade;
         fadeG = std::exp (std::log (perPass) / (float) std::max (64, loopLen));
         dropRate = p.dropouts * p.dropouts * 3.0f / sr;        // scuffs per sample
@@ -322,17 +337,16 @@ private:
         print.gate (true); flt.gate (true); amp.gate (true);
         wobble.reset(); wobble.kick (0.3f + 0.7f * vel);
 
-        const int d0 = degreeOfNote (n, p.key, p.scale);
-        const int n0 = noteOfDegree (d0, p.key, p.scale);
+        baseDeg = degreeOfNote (n, p.key, p.scale);
         const int scaleN = kScales[clampv (p.scale, 0, kNumScales - 1)].n;
         const int kDeg[kMaxHeads] = { 0, 4, scaleN, -3 };   // unison, a fifth-ish, the octave, a fourth-ish below
         for (int h = 0; h < kMaxHeads; ++h)
         {
-            splitSemis[h] = noteOfDegree (d0 + kDeg[h], p.key, p.scale) - n0;
+            splitDeg[h] = kDeg[h]; splitCur[h] = 0.0f;
             head[h].pos = -(double) (clampv (p.headOffset, 0.0f, 0.5f) * (float) h * (float) loopLen);
             head[h].wrapped = false;
         }
-        splitT = 0.0f; splitEnv = 0.0f;
+        splitEnv = 0.0f;
         glideFrom = glideTarget = glideCur = 0.0f; glidePos = 1.0f;
 
         wowRateMul = 0.8f + 0.4f * rng.uni(); fluRateMul = 0.8f + 0.4f * rng.uni();
@@ -356,12 +370,12 @@ private:
     float dropRate = 0.0f, dropDepth = 0.5f, dropNow = 0.0f;
     int dropLeft = 0, dropLen = 1;
     Head head[kMaxHeads];
-    int nHeads = 1, splitSemis[kMaxHeads] {};
-    float splitT = 0.0f, splitEnv = 0.0f;
+    int nHeads = 1, splitDeg[kMaxHeads] {}, baseDeg = 0;
+    float splitCur[kMaxHeads] {}, splitEnv = 0.0f;
     float speedNow = 0.0f, glideFrom = 0.0f, glideTarget = 0.0f, glideCur = 0.0f, glidePos = 1.0f;
     float wowPh = 0.0f, fluPh = 0.0f, wowRateMul = 1.0f, fluRateMul = 1.0f, wowIn = 0.0f;
     Ramp wowOff;
-    float wowAmpS = 0.0f, fluAmpS = 0.0f;
+    float wowAmpS = 0.0f, fluAmpS = 0.0f, ownS = 0.0f;
     bool depthSnap = true;
     Rng nz;
     OnePoleLP toneL, toneR;
