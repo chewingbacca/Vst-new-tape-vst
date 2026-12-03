@@ -44,6 +44,7 @@ void Synth::prepare (double sampleRate, int)
     // same headroom above the audio band, so the voices run at the host rate.
     os = srf < 70000.0f ? 2 : 1;
     ctx.sr2 = srf * (float) os;
+    driveCoef = 1.0f - std::exp (-1.0f / (0.02f * ctx.sr2));
     ctx.controlRate = controlRate;
     ctx.tickLen = os * kControlInterval;
     for (auto& v : voices) v.prepare (ctx.sr2, controlRate);
@@ -279,7 +280,7 @@ void Synth::patternStep (int64_t step, const AmParams& p) noexcept
                     if (v.getNote() == pn.note && v.isGateOn()) { v.noteOn (target, v.velocity, true, v.currentPitch, ctx, rng); break; }
                 pn.note = target;
             }
-            pn.remaining = gate;
+            pn.remaining = gate + (double) chunkStart;
         }
         return;
     }
@@ -292,7 +293,7 @@ void Synth::patternStep (int64_t step, const AmParams& p) noexcept
         const float vel = clampv (vels[i] * (accent ? 1.0f : 0.72f) + (accent ? 0.15f : 0.0f), 0.05f, 1.0f);
         startNote (notes[i], vel, false, p);
         patNotes[i].note = clampv (notes[i], 0, 127);
-        patNotes[i].remaining = gate;
+        patNotes[i].remaining = gate + (double) chunkStart;   // the chunk's length is subtracted at its end
     }
 }
 
@@ -380,7 +381,7 @@ void Synth::renderVoices (int from, int to) noexcept
     for (auto& v : voices)
     {
         if (! v.isActive()) continue;
-        v.advanceBounce (to - from, ctx);
+        v.advanceBounce (to - from);
         v.render (busL + os * from, busR + os * from, os * (to - from), noiseRng);
         if (v.wantsRestart()) v.startPending (ctx, rng);
     }
@@ -422,7 +423,7 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
             patStepper.valid = false;
             // keys still held start sounding directly when the pattern is switched off
             if (p.patMode == (int) PatMode::off)
-                for (int k = 0; k < 128; ++k) if (keyDown[k]) { chunkStart = done; startNote (k, keyVel[k], false, p); }
+                for (int k = 0; k < 128; ++k) if (keyDown[k]) { chunkStart = 0; startNote (k, keyVel[k], false, p); }
         }
 
         // ---- gather this chunk's events, ordered by offset (note-offs first)
@@ -452,6 +453,10 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
                 push ({ off, 1, 0, 0.0f, step });
         }
 
+        for (int i = 0; i < kMaxVoices; ++i)
+            if (voices[i].isActive() && voices[i].bounceArmed() && voices[i].bounceDue() < (double) m)
+                push ({ std::max (0, (int) voices[i].bounceDue()), 3, i, 0.0f, 0 });
+
         // ---- render voices between events
         std::fill (busL, busL + os * m, 0.0f);
         std::fill (busR, busR + os * m, 0.0f);
@@ -460,25 +465,25 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
         {
             renderVoices (pos, ev[i].offset);
             pos = std::max (pos, ev[i].offset);
-            chunkStart = done + pos;
+            chunkStart = pos;
             if (ev[i].kind == 0) handleMidi (midi[ev[i].a], p);
             else if (ev[i].kind == 2)
             {
                 auto& pn = patNotes[ev[i].a];
                 if (pn.note >= 0 && pn.remaining < (double) m) { releaseNote (pn.note, p); pn.note = -1; }
             }
+            else if (ev[i].kind == 3) voices[ev[i].a].bounceStrike (ctx);
             else patternStep (ev[i].step, p);
         }
         renderVoices (pos, m);
         for (auto& pn : patNotes) if (pn.note >= 0) pn.remaining -= (double) m;
 
         // ---- drive (still oversampled), then down to the base rate
-        const float driveStep = (p.drive - driveS) / (float) (os * m);
         if (p.drive > 0.0f || driveS > 1.0e-4f)
         {
             for (int i = 0; i < os * m; ++i)
             {
-                driveS += driveStep;
+                driveS += driveCoef * (p.drive - driveS);
                 const float g = 1.0f + 7.0f * driveS;
                 const float blend = std::min (1.0f, driveS * 5.0f);
                 const float makeup = 1.0f / (1.0f + 2.2f * driveS);
@@ -486,7 +491,6 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
                 busR[i] += blend * (fastTanh (busR[i] * g) * makeup * g / (1.0f + 0.35f * (g - 1.0f)) - busR[i]);
             }
         }
-        driveS = p.drive;
         float* l = outL + done;
         float* r = outR + done;
         if (os == 2) { decL.process (busL, l, m); decR.process (busR, r, m); }

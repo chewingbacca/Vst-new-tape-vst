@@ -195,9 +195,12 @@ public:
         const float metal = clampv (p.metal + dst[(int) ModDst::metal], 0.0f, 1.0f);
         fm.begin (metal * metal * 1.6f, n);
         fold.begin (clampv (p.sheen + c.tiltY * p.tiltToSheen + dst[(int) ModDst::sheen], 0.0f, 1.0f), n);
-        lvlA.begin (p.levelA, n);
-        lvlB.begin (p.levelB, n);
-        lvlSub.begin (p.levelSub, n);
+        // mixer levels move over ~25 ms so a jump from the host or a preset never steps
+        const float lk = snap ? 1.0f : std::min (1.0f, 1.0f / (0.025f * c.controlRate));
+        lvlAS += (p.levelA - lvlAS) * lk; lvlBS += (p.levelB - lvlBS) * lk; lvlSubS += (p.levelSub - lvlSubS) * lk;
+        lvlA.begin (lvlAS, n);
+        lvlB.begin (lvlBS, n);
+        lvlSub.begin (lvlSubS, n);
         lvlNoise.begin (clampv (p.levelNoise + dst[(int) ModDst::noise], 0.0f, 1.0f), n);
 
         // ---- filter
@@ -216,7 +219,8 @@ public:
         // ---- tube (comb tuned to the note)
         const float period = sr2 / midiToHz (centre + common);
         tubeDelay.begin (clampv (period - 1.0f, 2.0f, (float) tube[0].capacity() - 2.0f), n);
-        tubeMix.begin (p.tube, n);
+        tubeS = snap ? p.tube : tubeS + (p.tube - tubeS) * std::min (1.0f, 1.0f / (0.025f * c.controlRate));
+        tubeMix.begin (tubeS, n);
         tubeLp[0].setCutoff (clampv (fc * 2.0f, 800.0f, 12000.0f), sr2);
         tubeLp[1].a = tubeLp[0].a;
 
@@ -226,20 +230,23 @@ public:
         amp.begin (0.28f * velGain * bounceGain * lev, n);
     }
 
-    /// Advance bounce timing by n base-rate samples; returns true when a re-strike is due.
-    void advanceBounce (int n, const VoiceContext& c) noexcept
+    /// Bounce timing in base-rate samples. The engine schedules the re-strike as a sample-accurate
+    /// event when bounceDue() falls inside the chunk it is about to render.
+    void advanceBounce (int n) noexcept
     {
-        if (bounceLeft <= 0 || ! gate) return;
-        bounceCountdown -= (double) n;
-        while (bounceLeft > 0 && bounceCountdown <= 0.0)
-        {
-            --bounceLeft;
-            bounceGain *= c.p->bounceDecay;
-            env1.gate (true); env2.gate (true);
-            wobble.kick (0.5f * velocity);
-            bounceInterval *= bounceRatio;
-            bounceCountdown += bounceInterval;
-        }
+        if (bounceLeft > 0 && gate) bounceCountdown -= (double) n;
+    }
+    bool bounceArmed() const noexcept { return bounceLeft > 0 && gate; }
+    double bounceDue() const noexcept { return bounceCountdown; }
+    void bounceStrike (const VoiceContext& c) noexcept
+    {
+        if (! bounceArmed() || bounceCountdown >= 1.0) return;
+        --bounceLeft;
+        bounceGain *= c.p->bounceDecay;
+        env1.gate (true); env2.gate (true);
+        wobble.kick (0.5f * velocity);
+        bounceInterval = std::max (bounceInterval * bounceRatio, 0.002 * (double) c.sr2);
+        bounceCountdown += bounceInterval;
     }
 
     /// Render n oversampled samples, adding into the bus.
@@ -424,6 +431,7 @@ private:
 
     float sr2 = 96000.0f;
     bool active = false, gate = false, fading = false, needsRestart = false, tubeBusy = false;
+    float tubeS = 0.0f, lvlAS = 0.0f, lvlBS = 0.0f, lvlSubS = 0.0f;
     int note = -1, numDroplets = 1;
     float fade = 1.0f, fadeStep = 0.01f;
     Pending pending;
