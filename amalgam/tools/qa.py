@@ -575,6 +575,23 @@ PHRASE = {"Bass": [(0.0, 36, 110, 0.4), (0.5, 36, 90, 0.2), (0.75, 39, 100, 0.2)
 DEFAULT_PHRASE = [(0.0, 60, 100, 0.3), (0.5, 64, 90, 0.3), (1.0, 67, 100, 0.3), (1.5, 72, 110, 0.3), (2.0, 67, 90, 0.3), (2.5, 64, 100, 0.3), (3.0, 60, 100, 0.9)]
 
 
+def grid_lock(x, sr, bpm):
+    """How far the strongest rhythmic period of the level envelope is from a multiple of a
+    1/16 note, as a fraction of a 1/16 (0 = locked to the host grid, 0.5 = as far off as possible)."""
+    hop = 64
+    e = np.abs(x).max(axis=1)
+    e = e[: len(e) // hop * hop].reshape(-1, hop).max(axis=1)
+    o = np.maximum(np.diff(e), 0)                      # onset strength
+    o = o - o.mean()
+    ac = np.correlate(o, o, mode="full")[len(o) - 1:]
+    fs = sr / hop
+    lo, hi = int(0.1 * fs), int(1.3 * fs)
+    lag = (lo + int(ac[lo:hi].argmax())) / fs
+    sixteenth = 60.0 / bpm / 4
+    k = lag / sixteenth
+    return float(abs(k - round(k)))
+
+
 def list_presets():
     out = subprocess.run([BIN, "--list-presets"], capture_output=True, text=True).stdout
     return [tuple(l.split("\t")) for l in out.strip().splitlines()]
@@ -605,10 +622,11 @@ def t_presets():
         if r.meta["cpu"] > 0.2: problems.append(f"cpu {100 * r.meta['cpu']:.0f}%")
         if problems:
             bad.append(f"{name}: {', '.join(problems)}")
-        rows.append((cat, name, db(rms), db(peak), crest, centroid(body, r.sr), width(body), db(max(tail, 1e-9)), 100 * r.meta["cpu"], r.meta["maxVoices"], len(r.notes)))
+        rows.append((cat, name, db(rms), db(peak), crest, centroid(body, r.sr), width(body), db(max(tail, 1e-9)), 100 * r.meta["cpu"], r.meta["maxVoices"], len(r.notes),
+                     grid_lock(body, r.sr, 110.0)))
     record("presets: finite, level, DC, tails, CPU", not bad, "all clean" if not bad else "; ".join(bad[:6]))
     with open(os.path.join(OUT, "presets.csv"), "w") as f:
-        f.write("category,name,loud_db,peak_db,crest_db,centroid_hz,width,tail_db,cpu_pct,voices,notes\n")
+        f.write("category,name,loud_db,peak_db,crest_db,centroid_hz,width,tail_db,cpu_pct,voices,notes,grid_offset\n")
         for row in rows:
             f.write(",".join(str(round(v, 2)) if isinstance(v, float) else str(v) for v in row) + "\n")
     rms = np.array([r[2] for r in rows if r[1] != "Init"])
@@ -632,6 +650,8 @@ def t_brief(rows):
     wmax = max(r[6] for r in rows)
     record("brief: wide but mono-safe", wmax < 0.9, f"largest side/mid ratio {wmax:.2f} (1.0 would lose half the level in mono)")
     seq = by.get("Sequences", []) + by.get("Glitch", [])
+    record("brief: sequences lock to the host tempo", bool(seq) and all(r[11] < 0.08 for r in seq),
+           f"strongest rhythmic period vs the 1/16 grid at 110 bpm, offset in 1/16ths: {[round(r[11], 3) for r in seq]}")
     record("brief: sequences play themselves", bool(seq) and all(r[10] >= 6 for r in seq), f"notes started from a 4-note held chord: {[r[10] for r in seq]}")
 
 
