@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Builds Quicksilver-<version>-macOS.pkg (VST3 + AU + Standalone) and a zip for manual install.
+#   make_pkg.sh <artefacts dir> <version> <output dir>
+# The bundles are ad-hoc signed. Set SIGN_APP / SIGN_PKG to Developer ID identities to sign properly.
+set -euo pipefail
+ART=$(cd "$1" && pwd); VERSION=$2; OUT=$3
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
+WORK=$(mktemp -d)
+ROOT="$WORK/root"
+mkdir -p "$ROOT/Library/Audio/Plug-Ins/VST3" "$ROOT/Library/Audio/Plug-Ins/Components" "$ROOT/Applications"
+cp -R "$ART/VST3/Quicksilver.vst3"      "$ROOT/Library/Audio/Plug-Ins/VST3/"
+cp -R "$ART/AU/Quicksilver.component"   "$ROOT/Library/Audio/Plug-Ins/Components/"
+cp -R "$ART/Standalone/Quicksilver.app" "$ROOT/Applications/"
+
+for b in "$ROOT/Library/Audio/Plug-Ins/VST3/Quicksilver.vst3" "$ROOT/Library/Audio/Plug-Ins/Components/Quicksilver.component" "$ROOT/Applications/Quicksilver.app"; do
+  xattr -cr "$b"
+  codesign --force --deep --timestamp=none -s "${SIGN_APP:--}" "$b"
+  codesign --verify --deep "$b"
+  lipo -archs "$b/Contents/MacOS/Quicksilver"
+done
+
+# Install exactly where staged, never "relocate" to another copy found on disk.
+pkgbuild --analyze --root "$ROOT" "$WORK/components.plist"
+n=$(/usr/libexec/PlistBuddy -c "Print" "$WORK/components.plist" | grep -c "BundleIsRelocatable" || true)
+for ((i = 0; i < n; i++)); do
+  /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$WORK/components.plist"
+done
+
+PKG="$OUT/Quicksilver-$VERSION-macOS.pkg"
+SIGN_ARGS=(); [ -n "${SIGN_PKG:-}" ] && SIGN_ARGS=(--sign "$SIGN_PKG")
+pkgbuild --root "$ROOT" --component-plist "$WORK/components.plist" --scripts "$HERE/scripts" \
+         --identifier audio.meniscus.quicksilver.pkg --version "$VERSION" --install-location / \
+         "${SIGN_ARGS[@]}" "$PKG"
+
+# Manual-install zip with the same bundles.
+MAN="$WORK/Quicksilver-$VERSION-macOS-manual"
+mkdir -p "$MAN"
+cp -R "$ROOT/Library/Audio/Plug-Ins/VST3/Quicksilver.vst3" "$ROOT/Library/Audio/Plug-Ins/Components/Quicksilver.component" "$ROOT/Applications/Quicksilver.app" "$MAN/"
+(cd "$WORK" && ditto -c -k --keepParent "$(basename "$MAN")" "$OUT/Quicksilver-$VERSION-macOS-manual.zip")
+ls -la "$OUT"
