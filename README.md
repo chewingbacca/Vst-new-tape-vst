@@ -28,6 +28,9 @@ the **Installers-Windows** or **Installers-macOS** artifact at the bottom of
 the page (each holds the Quicksilver, Amalgam and Spool installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
 Release.
 
+There is also a **[preset bank for Serum 2](serum2/README.md)** in the same character: 96 presets, download
+[`serum2/Mercury-Series-Serum2.zip`](serum2/Mercury-Series-Serum2.zip).
+
 **Windows (64-bit)** — run `Quicksilver-<version>-Windows-Setup.exe`. It
 installs the VST3 to `C:\Program Files\Common Files\VST3\` and, optionally,
 the standalone app. The installer is not code-signed, so SmartScreen shows
