@@ -89,7 +89,7 @@ Drag the dish to tilt. Below: tabs for *Sound*, *Liquid*, *Pattern & Glitch*
 (step editors) and *Space*. Resizable. Preset browser with categories. The
 blob renderer and control widgets from Quicksilver are reused.
 
-## 7. Presets (40 planned)
+## 7. Presets (40 planned, 41 built)
 
 Bass 6 · Lead 5 · Pluck 6 · Bells & Keys 6 · Pads 6 · Stabs & Chords 4 ·
 Sequences (one-key loops, both chilled and upbeat) 5 · Glitch 2. Original
@@ -130,7 +130,18 @@ tails, silence after all notes off, state round-trip. Measured brightness,
 stereo width and rhythmic pulse are compared with the sound brief. Unit
 tests for each DSP block; pluginval at strictness 10.
 
-## 11. Likely cuts if scope bites
+## 11. Cuts, and how the build differs from this plan
 
-MPE, user wavetables, audio input/sidechain, per-step glitch parameter
-editing beyond type and probability, more than one pattern per preset.
+Cut: MPE, user wavetables, audio input / sidechain, per-step glitch
+parameters beyond the type (chance and mix are global to the lane), more than
+one pattern per preset.
+
+Differences from the plan above:
+
+* Voices are oversampled 2× only below 70 kHz; at 88.2 kHz and above they run
+  at the host rate (same headroom, and CPU stays flat instead of doubling).
+* An 8 Hz DC blocker was added after the voices.
+* Bounce re-strikes are scheduled as sample-accurate events, like notes.
+* Measured CPU for the target case (8 notes × 4 droplets, every effect, glitch
+  lane busy, 48 kHz) is about 10.5 % of one core here, against the 15 % target;
+  see NOTES.md for the full table.
