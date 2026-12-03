@@ -44,6 +44,7 @@ void Synth::prepare (double sampleRate, int)
     // same headroom above the audio band, so the voices run at the host rate.
     os = srf < 70000.0f ? 2 : 1;
     ctx.sr2 = srf * (float) os;
+    dcR1 = 1.0f - 2.0f * 3.14159265f * 8.0f / srf;
     driveCoef = 1.0f - std::exp (-1.0f / (0.02f * ctx.sr2));
     ctx.controlRate = controlRate;
     ctx.tickLen = os * kControlInterval;
@@ -83,6 +84,7 @@ void Synth::reset()
     tilt.reset();
     decL.reset(); decR.reset();
     driveS = 0.0f;
+    dcL = dcR = dcXl = dcXr = 0.0f;
     glitch.reset();
     chorus.hardReset(); delay.hardReset(); reverb.hardReset();
     pulse.reset(); tiltEq.reset(); limiter.reset();
@@ -495,6 +497,14 @@ void Synth::process (float* outL, float* outR, int n, const MidiEvent* midi, int
         float* r = outR + done;
         if (os == 2) { decL.process (busL, l, m); decR.process (busR, r, m); }
         else { std::copy (busL, busL + m, l); std::copy (busR, busR + m, r); }
+
+        // DC blocker (8 Hz): asymmetric shapes through the folder and the drive leave an offset
+        for (int i = 0; i < m; ++i)
+        {
+            const float xl = l[i], xr = r[i];
+            dcL = xl - dcXl + dcR1 * dcL; dcXl = xl; l[i] = dcL;
+            dcR = xr - dcXr + dcR1 * dcR; dcXr = xr; r[i] = dcR;
+        }
 
         // ---- glitch lane and effects
         glitch.process (l, r, m, clock, p);

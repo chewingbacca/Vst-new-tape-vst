@@ -60,6 +60,7 @@ private:
     int64_t now = 0;
     int tickPhase = 0, chunkStart = 0, os = 2;
     float driveCoef = 1.0f;
+    float dcL = 0.0f, dcR = 0.0f, dcXl = 0.0f, dcXr = 0.0f, dcR1 = 0.999f;
     bool firstBlock = true;
 
     Clock clock;

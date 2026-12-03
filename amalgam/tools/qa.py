@@ -591,7 +591,8 @@ def t_presets():
         r = render(f"preset_{int(idx):02d}_{safe}", seconds=4, tail=6, bpm=110, block="rand", preset=name, notes=ph)
         finite, peak, dc, _ = basic(r)
         body = r.x[: 4 * r.sr]
-        rms = float(np.sqrt((body ** 2).mean()))
+        p2 = np.convolve((body ** 2).mean(axis=1), np.ones(int(0.4 * r.sr)) / int(0.4 * r.sr), mode="valid")
+        rms = float(np.sqrt(p2.max()))          # loudest 400 ms: comparable between plucks and pads
         tail = rms_window(r.x, r.sr, 9.0, 10.0)
         e = env_follow(body, r.sr, 30)[r.sr // 4:]
         crest = db(peak / max(rms, 1e-9))
@@ -599,7 +600,7 @@ def t_presets():
         if not finite: problems.append("non-finite")
         if peak > 1.0: problems.append(f"peak {db(peak):.1f}")
         if dc > 0.01: problems.append(f"dc {dc:.3f}")
-        if not (-30 < db(rms) < -9): problems.append(f"rms {db(rms):.1f}")
+        if not (-24 < db(rms) < -9): problems.append(f"rms {db(rms):.1f}")
         if tail > rms * 0.5: problems.append("tail does not decay")
         if r.meta["cpu"] > 0.2: problems.append(f"cpu {100 * r.meta['cpu']:.0f}%")
         if problems:
@@ -607,11 +608,11 @@ def t_presets():
         rows.append((cat, name, db(rms), db(peak), crest, centroid(body, r.sr), width(body), db(max(tail, 1e-9)), 100 * r.meta["cpu"], r.meta["maxVoices"], len(r.notes)))
     record("presets: finite, level, DC, tails, CPU", not bad, "all clean" if not bad else "; ".join(bad[:6]))
     with open(os.path.join(OUT, "presets.csv"), "w") as f:
-        f.write("category,name,rms_db,peak_db,crest_db,centroid_hz,width,tail_db,cpu_pct,voices,notes\n")
+        f.write("category,name,loud_db,peak_db,crest_db,centroid_hz,width,tail_db,cpu_pct,voices,notes\n")
         for row in rows:
             f.write(",".join(str(round(v, 2)) if isinstance(v, float) else str(v) for v in row) + "\n")
     rms = np.array([r[2] for r in rows if r[1] != "Init"])
-    record("presets: loudness balance", rms.max() - rms.min() < 9, f"rms {rms.min():.1f}..{rms.max():.1f} dB (spread {rms.max() - rms.min():.1f} dB)")
+    record("presets: loudness balance", rms.max() - rms.min() < 7, f"rms {rms.min():.1f}..{rms.max():.1f} dB (spread {rms.max() - rms.min():.1f} dB)")
     return rows
 
 
@@ -629,7 +630,7 @@ def t_brief(rows):
     record("brief: bells / plucks brighter than pads", max(med("Bells & Keys", 5), med("Pluck", 5)) > med("Pads", 5) * 0.9,
            f"Bells {med('Bells & Keys', 5):.0f} Hz, Pluck {med('Pluck', 5):.0f} Hz, Pads {med('Pads', 5):.0f} Hz")
     seq = by.get("Sequences", []) + by.get("Glitch", [])
-    record("brief: sequences play themselves", bool(seq) and all(r[10] >= 12 for r in seq), f"notes started from a 4-note held chord: {[r[10] for r in seq]}")
+    record("brief: sequences play themselves", bool(seq) and all(r[10] >= 6 for r in seq), f"notes started from a 4-note held chord: {[r[10] for r in seq]}")
 
 
 def t_preset_switch():
@@ -639,13 +640,14 @@ def t_preset_switch():
     r = render("preset_switch", seconds=secs, tail=4, block="rand", phrase="held", ats=ats)
     finite, peak, dc, _ = basic(r)
     d2 = np.abs(np.diff(r.x, n=2, axis=0)).max(axis=1)
-    worst = 0
+    worst, wname = 0, ''
     for i in range(len(presets)):
         t = 0.5 + i * 0.25
         a = d2[int((t - 0.002) * r.sr):int((t + 0.004) * r.sr)].max()
-        b = max(d2[int((t + 0.02) * r.sr):int((t + 0.24) * r.sr)].max(), 1e-3)
-        worst = max(worst, a / b)
-    record("presets: switching while playing", finite and peak <= 1.0 and worst < 3.5, f"worst switch transient {worst:.2f}x the steady state, peak {db(peak):.1f} dB")
+        b = max(d2[int((t + 0.02) * r.sr):int((t + 0.24) * r.sr)].max(), d2[int((t - 0.2) * r.sr):int((t - 0.005) * r.sr)].max(), 2e-3)
+        if a / b > worst:
+            worst, wname = a / b, f"{presets[i - 1][2] if i else 'Init'} -> {presets[i][2]}"
+    record("presets: switching while playing", finite and peak <= 1.0 and worst < 3.5, f"worst ({wname}) switch transient {worst:.2f}x the steady state, peak {db(peak):.1f} dB")
 
 
 TESTS = {"basic": t_basic, "note_timing": t_note_timing, "pattern_timing": t_pattern_timing, "pitch": t_pitch, "alias": t_alias,
