@@ -35,6 +35,8 @@ inline float triNaive (float ph) noexcept { const float t = wrap01 (ph + 0.25f);
 inline float pulseBl (float ph, float dt, float width) noexcept { return sawBl (ph, dt) - sawBl (wrap01 (ph + width), dt); }
 
 /// Continuous shape: 0 sine, 1 triangle, 2 saw, 3 square, 4 narrow pulse. ph in [0,1).
+/// The saw and pulses are inverted so every shape's fundamental has the same sign as the
+/// sine's: blending neighbours then never cancels the fundamental half-way.
 inline float morphOsc (float ph, float dt, float shape) noexcept
 {
     const int seg = (int) shape;
@@ -45,17 +47,17 @@ inline float morphOsc (float ph, float dt, float shape) noexcept
         {
             case 0:  return fastSin01 (ph);
             case 1:  return triNaive (ph);
-            case 2:  return sawBl (ph, dt);
-            case 3:  return pulseBl (ph, dt, 0.5f);
-            default: return pulseBl (ph, dt, 0.12f) * 1.5f;
+            case 2:  return -sawBl (ph, dt);
+            case 3:  return -pulseBl (ph, dt, 0.5f);
+            default: return pulseBl (ph, dt, 0.12f) * -1.5f;
         }
     }
     switch (seg)
     {
         case 0:  return lerp (fastSin01 (ph), triNaive (ph), fr);
-        case 1:  return lerp (triNaive (ph), sawBl (ph, dt), fr);
-        case 2:  return lerp (sawBl (ph, dt), pulseBl (ph, dt, 0.5f), fr);
-        default: return pulseBl (ph, dt, 0.5f - 0.38f * fr) * (1.0f + 0.5f * fr);
+        case 1:  return lerp (triNaive (ph), -sawBl (ph, dt), fr);
+        case 2:  return -lerp (sawBl (ph, dt), pulseBl (ph, dt, 0.5f), fr);
+        default: return pulseBl (ph, dt, 0.5f - 0.38f * fr) * -(1.0f + 0.5f * fr);
     }
 }
 

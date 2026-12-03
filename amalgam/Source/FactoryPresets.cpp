@@ -162,7 +162,7 @@ std::vector<FactoryPreset> build()
     // ========================================================================= BASS
     v.push_back (Builder ("Heavy Element", "Bass")
         .g ({ { "osca_shape", Saw }, { "osca_octave", -1 }, { "sub_level", 0.7f }, { "flt_cutoff", 260 }, { "flt_reso", 0.3f }, { "flt_env", 0.55f }, { "flt_key", 0.3f },
-              { "voice_mode", Mono }, { "glide", 0.03f }, { "drive", 0.35f }, { "width", 0.6f }, { "spread", 0.0f }, { "out_gain", 1.0f } })
+              { "voice_mode", Mono }, { "glide", 0.03f }, { "drive", 0.35f }, { "width", 0.6f }, { "spread", 0.0f }, { "out_gain", -8.0f } })
         .env (1, 0.002f, 0.3f, 0.6f, 0.08f).env (2, 0.001f, 0.16f, 0.0f, 0.1f));
 
     v.push_back (Builder ("Ballast", "Bass")
@@ -186,7 +186,7 @@ std::vector<FactoryPreset> build()
     v.push_back (Builder ("Conductor", "Bass")
         .g ({ { "osca_shape", Saw }, { "osca_octave", -1 }, { "oscb_shape", Saw }, { "oscb_fine", 12 }, { "oscb_level", 0.8f }, { "sub_level", 0.4f }, { "flt_cutoff", 420 },
               { "flt_reso", 0.2f }, { "flt_env", 0.45f }, { "droplets", 2 }, { "detune", 10 }, { "spread", 0.25f }, { "voice_mode", Mono }, { "drive", 0.2f },
-              { "width", 0.8f }, { "out_gain", -3.5f } })
+              { "width", 0.8f }, { "out_gain", -6.0f } })
         .env (1, 0.002f, 0.35f, 0.7f, 0.1f).env (2, 0.002f, 0.3f, 0.15f, 0.15f)
         .pulse (d1_8, 0.25f, 0.3f, 0.4f));
 
@@ -339,7 +339,7 @@ std::vector<FactoryPreset> build()
 
     v.push_back (Builder ("Warm Bath", "Pads")
         .g ({ { "osca_shape", Saw }, { "oscb_shape", Saw }, { "oscb_fine", 10 }, { "oscb_level", 0.8f }, { "sub_level", 0.25f }, { "flt_cutoff", 500 }, { "flt_reso", 0.2f },
-              { "flt_env", 0.3f }, { "flt_key", 0.4f }, { "droplets", 3 }, { "detune", 20 }, { "spread", 0.8f }, { "eq_tilt", -0.1f }, { "out_gain", -4.0f } })
+              { "flt_env", 0.3f }, { "flt_key", 0.4f }, { "droplets", 3 }, { "detune", 20 }, { "spread", 0.8f }, { "eq_tilt", -0.1f }, { "out_gain", -3.0f } })
         .env (1, 0.5f, 1.5f, 0.8f, 1.4f).env (2, 0.8f, 2.5f, 0.4f, 1.5f)
         .mod (SWheel, DCutoff, 0.4f)
         .chorus (0.45f, 0.35f, 0.5f).reverb (Plate, 0.3f, 4.0f, 0.6f, 0.5f).pulse (d1_4, 0.18f, 0.6f));
@@ -347,7 +347,7 @@ std::vector<FactoryPreset> build()
     v.push_back (Builder ("Slow Tide", "Pads")
         .g ({ { "osca_shape", Tri }, { "sheen", 0.25f }, { "oscb_shape", Saw }, { "oscb_semi", -12 }, { "oscb_level", 0.35f }, { "flt_cutoff", 700 }, { "flt_reso", 0.3f },
               { "flt_env", 0.0f }, { "droplets", 4 }, { "detune", 14 }, { "spread", 0.9f }, { "split_amount", 0.6f }, { "split_cycle", c4Bars }, { "lfo1_sync", 1 },
-              { "lfo1_div", d1_1 }, { "tilt_slosh", 0.8f }, { "drift_depth", 0.7f }, { "drift_rate", 0.06f }, { "out_gain", -4.0f } })
+              { "lfo1_div", d1_1 }, { "tilt_slosh", 0.8f }, { "drift_depth", 0.7f }, { "drift_rate", 0.06f }, { "out_gain", -3.0f } })
         .env (1, 1.2f, 2.0f, 0.9f, 2.5f)
         .mod (SLfo1, DCutoff, 0.25f).mod (SLfo1, DSheen, 0.2f)
         .chorus (0.35f).delay (d1_2, 0.15f, 0.4f, 0.4f).reverb (Space, 0.42f, 8.0f, 0.8f, 0.6f));
