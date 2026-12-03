@@ -125,8 +125,8 @@ public:
         svfG = std::tan (kPi * fc / sr);
         svfK = 2.0f - 1.9f * clampv (p.reso, 0.0f, 1.0f);
         svfA1 = 1.0f / (1.0f + svfG * (svfG + svfK));
-        recGain = 1.0f + 5.0f * p.recLevel;
-        recMakeup = 1.0f / (1.0f + 1.6f * p.recLevel);
+        recGain = 0.15f + 5.0f * p.recLevel * p.recLevel;
+        recMakeup = 1.0f / (fastTanh (recGain) * (1.0f + 0.35f * p.recLevel));
 
         // ---- transport speed, in semitones away from the printed pitch
         const float target = (float) (note - printedNote);
@@ -150,8 +150,14 @@ public:
             const float on = h < nHeads ? 1.0f : 0.0f;
             const float pan = clampv (kPan[h] * p.spread + c.tiltX * p.tiltToPan, -1.0f, 1.0f);
             const float a = (pan + 1.0f) * 0.25f * kPi;
-            hd.gl.begin (on * lev * std::cos (a) * 1.4142f, n);
-            hd.gr.begin (on * lev * std::sin (a) * 1.4142f, n);
+            // head gains move over about 10 ms: heads can be switched in and out while a note sounds
+            const float gk = snap ? 1.0f : 1.0f - std::exp (-1.0f / (0.004f * controlRate));
+            hd.glT += gk * (on * lev * std::cos (a) * 1.4142f - hd.glT);
+            hd.grT += gk * (on * lev * std::sin (a) * 1.4142f - hd.grT);
+            if (hd.glT < 1.0e-6f && on == 0.0f) hd.glT = 0.0f;
+            if (hd.grT < 1.0e-6f && on == 0.0f) hd.grT = 0.0f;
+            hd.gl.begin (hd.glT, n);
+            hd.gr.begin (hd.grT, n);
         }
 
         // ---- wow and flutter: a bounded position error, part shared (capstan), part this voice's own
@@ -165,24 +171,30 @@ public:
         const float fluAmp = 0.0035f * p.flutter * sr / (kTwoPi * 9.3f);
         // The error only ever delays (a head cannot read ahead of the record head) and is faded in
         // from zero, so the first sample of a note is on time.
-        wowOff.begin (wowIn * (wowAmp * (1.0f + wowPos) + fluAmp * (1.0f + fluPos)), n);
+        // depth changes are slewed (about 0.25 s): a jump in depth would be a jump in tape position
+        const float dk = depthSnap ? 1.0f : 1.0f - std::exp (-1.0f / (0.25f * controlRate));
+        depthSnap = false;
+        wowAmpS += dk * (wowAmp - wowAmpS); fluAmpS += dk * (fluAmp - fluAmpS);
+        wowOff.begin (wowIn * (wowAmpS * (1.0f + wowPos) + fluAmpS * (1.0f + fluPos)), n);
         if (! snap) wowIn = std::min (1.0f, wowIn + 1.0f / (0.5f * controlRate));
 
         // ---- playback head tone, wear, hiss
         const float toneHz = clampv (p.tone * std::exp2 (c.tiltY * p.tiltToTone * 2.0f), 300.0f, 0.45f * sr);
-        toneL.setCutoff (toneHz, sr); toneR.a = toneL.a;
+        toneS = snap ? toneHz : toneS * std::pow (toneHz / toneS, 1.0f - std::exp (-1.0f / (0.012f * controlRate)));
+        toneL.setCutoff (toneS, sr); toneR.a = toneL.a;
         wearK = 0.5f * p.wear * p.wear;
         const float perPass = 1.0f - 0.6f * p.fade * p.fade;
-        fadeG = std::exp (std::log (perPass) / (float) std::max (64, loopLen + xfade));
+        fadeG = std::exp (std::log (perPass) / (float) std::max (64, loopLen));
         dropRate = p.dropouts * p.dropouts * 3.0f / sr;        // scuffs per sample
         dropDepth = 0.35f + 0.55f * p.dropouts;
         hissAmt = 0.012f * p.hiss * p.hiss;
     }
 
     /// Adds n samples (n <= kControlInterval) into the bus.
-    void render (float* busL, float* busR, int n, Rng& noise) noexcept
+    void render (float* busL, float* busR, int n, Rng&) noexcept
     {
         if (! active) return;
+        Rng& noise = nz;        // each loop has its own noise, so the result does not depend on how voices interleave
         const float L = (float) loopLen;
         float lvlAcc = 0.0f;
         for (int i = 0; i < n; ++i)
@@ -219,7 +231,8 @@ public:
                     dropLen = (int) (sr * (0.01f + 0.05f * noise.uni()));
                     dropLeft = dropLen; dropNow = dropDepth * (0.5f + 0.5f * noise.uni());
                 }
-                s = (s + wearK * (wearLp - s)) * fadeG * clampv (gdrop, 0.0f, 1.0f);
+                s = (s + wearK * (wearLp - s)) * clampv (gdrop, 0.0f, 1.0f);
+                tapeLvl *= fadeG;       // fade is applied at the heads, so there is no step where they cross the wear pointer
                 if (++wearPos >= loopLen + xfade) { wearPos = 0; ++passes; }
             }
 
@@ -245,7 +258,7 @@ public:
             const float e = amp.tick() * fade;
             if (fading) { fade -= fadeStep; if (fade <= 0.0f) { fade = 0.0f; } }
             const float hs = hissAmt * noise.bi();
-            const float yl = toneL.process (ol + hs) * e, yr = toneR.process (orr + hs) * e;
+            const float yl = toneL.process (ol * tapeLvl + hs) * e, yr = toneR.process (orr * tapeLvl + hs) * e;
             busL[i] += yl; busR[i] += yr;
             lvlAcc = std::max (lvlAcc, std::abs (yl) + std::abs (yr));
         }
@@ -266,6 +279,7 @@ private:
         double pos = 0.0;
         bool wrapped = false;
         Ramp speed, gl, gr;
+        float glT = 0.0f, grT = 0.0f;
     };
 
     float at (int i, bool wrapped) const noexcept
@@ -282,7 +296,7 @@ private:
         const float fr = p - (float) i;
         const float v = hermite4 (at (i - 1, wrapped), buf[(size_t) i], buf[(size_t) (i + 1)], buf[(size_t) (i + 2)], fr);
         if (! wrapped || i >= xfade) return v;
-        const float f = p / (float) xfade;
+        const float f = smoothstep (p / (float) xfade);
         const int j = i + loopLen;
         const float t = hermite4 (buf[(size_t) (j - 1)], buf[(size_t) j], buf[(size_t) (j + 1)], buf[(size_t) (j + 2)], fr);
         return v * f + t * (1.0f - f);
@@ -297,10 +311,10 @@ private:
         double len = p.loopSync ? divisionBeats (p.loopDivision) * c.samplesPerBeat : (double) p.loopMs * 0.001 * (double) sr;
         while (len > (double) maxLoop) len *= 0.5;          // stays in rhythm when the tempo is slow
         loopLen = std::max (256, (int) std::lround (len));
-        xfade = std::min ((int) (0.02f * sr), loopLen / 4);
+        xfade = std::min ((int) (0.006f * sr), loopLen / 4);
         std::fill (buf.begin(), buf.begin() + (loopLen + xfade + 8), 0.0f);
         writePos = 0; printing = true; passes = 0;
-        wearPos = 0; wearLp = 0.0f; dropLeft = 0;
+        wearPos = 0; wearLp = 0.0f; dropLeft = 0; tapeLvl = 1.0f;
 
         phA = 0.0f; phB = 0.25f; phSub = 0.0f;
         svf.reset(); toneL.reset(); toneR.reset();
@@ -323,8 +337,9 @@ private:
 
         wowRateMul = 0.8f + 0.4f * rng.uni(); fluRateMul = 0.8f + 0.4f * rng.uni();
         wowPh = rng.uni(); fluPh = rng.uni();
-        wowIn = 0.0f;
+        wowIn = 0.0f; depthSnap = true;
         wowOff.reset (0.0f);
+        nz.seed (rng.nextU32());
 
         tick (c, true);
     }
@@ -337,7 +352,7 @@ private:
     // tape
     std::vector<float> buf;
     int maxLoop = 96000, loopLen = 24000, xfade = 960, writePos = 0, wearPos = 0, passes = 0;
-    float wearLp = 0.0f, wearK = 0.0f, fadeG = 1.0f;
+    float wearLp = 0.0f, wearK = 0.0f, fadeG = 1.0f, tapeLvl = 1.0f;
     float dropRate = 0.0f, dropDepth = 0.5f, dropNow = 0.0f;
     int dropLeft = 0, dropLen = 1;
     Head head[kMaxHeads];
@@ -346,8 +361,11 @@ private:
     float speedNow = 0.0f, glideFrom = 0.0f, glideTarget = 0.0f, glideCur = 0.0f, glidePos = 1.0f;
     float wowPh = 0.0f, fluPh = 0.0f, wowRateMul = 1.0f, fluRateMul = 1.0f, wowIn = 0.0f;
     Ramp wowOff;
+    float wowAmpS = 0.0f, fluAmpS = 0.0f;
+    bool depthSnap = true;
+    Rng nz;
     OnePoleLP toneL, toneR;
-    float hissAmt = 0.0f;
+    float hissAmt = 0.0f, toneS = 9000.0f;
 
     // source
     float phA = 0.0f, phB = 0.0f, phSub = 0.0f, incA = 0.01f, incB = 0.01f, incSub = 0.005f;
