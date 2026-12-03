@@ -33,9 +33,9 @@ inline int degreeOfNote (int note, int key, int scale) noexcept
     int oct = rel / 12, pc = rel % 12;
     if (pc < 0) { pc += 12; --oct; }
     int best = 0, bestD = 99;
-    for (int i = 0; i < s.n; ++i)
+    for (int i = 0; i <= s.n; ++i)          // i == n is the root of the next octave
     {
-        const int d = std::abs (s.deg[i] - pc);
+        const int d = std::abs ((i < s.n ? s.deg[i] : 12) - pc);
         if (d < bestD) { bestD = d; best = i; }
     }
     return oct * s.n + best;
