@@ -13,6 +13,38 @@ editor is a reflective blob that draws the grain cloud as it plays.
 
 ![Quicksilver](docs/screenshots/main.png)
 
+## Install (Windows and macOS)
+
+Installers are built by GitHub Actions on every push
+(`.github/workflows/build.yml`). To get them: open the repository's
+**Actions** tab, pick the latest green **Build installers** run, and download
+the **Quicksilver-Windows** or **Quicksilver-macOS** artifact at the bottom of
+the page. Pushing a tag such as `v1.0.0` also publishes them as a GitHub
+Release.
+
+**Windows (64-bit)** — run `Quicksilver-<version>-Windows-Setup.exe`. It
+installs the VST3 to `C:\Program Files\Common Files\VST3\` and, optionally,
+the standalone app. The installer is not code-signed, so SmartScreen shows
+"Windows protected your PC": click **More info → Run anyway**.
+
+**macOS (10.15+, Apple silicon and Intel)** — open
+`Quicksilver-<version>-macOS.pkg`. It installs the VST3 and Audio Unit for all
+users (`/Library/Audio/Plug-Ins/VST3` and `/Components`) and the standalone
+app in `/Applications`. The package is not notarised, so double-clicking is
+blocked: **right-click the .pkg → Open**, or allow it under
+**System Settings → Privacy & Security → Open Anyway**.
+
+Each download also has a `-manual.zip` with the bare plug-in files if you
+would rather copy them yourself (locations are in the table below). On macOS,
+files copied by hand from a download need the quarantine flag cleared:
+
+```bash
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Quicksilver.vst3
+```
+
+After installing, rescan plug-ins in your DAW; Quicksilver appears under
+**Meniscus Audio**.
+
 ## Build
 
 Requirements: CMake 3.22+, a C++20 compiler (GCC 11+, Clang 14+, Xcode 14+,
