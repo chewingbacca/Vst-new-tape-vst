@@ -48,3 +48,77 @@ cut, what to do next. Research and design are in RESEARCH.md and DESIGN.md.
 - [x] pluginval strictness 10
 - [x] Custom UI
 - [x] CI: Windows and macOS installers
+
+## Measured (48 kHz unless noted; `python3 amalgam/tools/qa.py`, 57 checks)
+- **Timing:** MIDI notes start within 1 sample of their timestamp at
+  44.1–192 kHz with buffers of 32–2048 and random sizes; audio onset within
+  0.05 ms. Pattern steps within 1 sample of the host grid at five tempo / rate
+  / swing combinations and across host loop jumps.
+- **Pitch:** worst error 0.05 cents over eight octaves at three sample rates;
+  tune, bend and octave exact; split droplets land on scale notes.
+- **Aliasing:** a 2.1 kHz saw or square leaves −63 dB (44.1 kHz) to −66 dB of
+  inharmonic content below 16 kHz.
+- **Clicks:** a 110 Hz sine shows −74 dB above 6 kHz at note-on, −70 dB when
+  voices are stolen, −64 dB across glitch splices. Effect on/off toggles are
+  below the steady signal. Of 21 parameter jumps the worst is the droplet
+  count (1 → 6), just under the 4× limit: new droplets fade in over one
+  control tick, which is the first thing to soften if it is ever heard.
+- **Buffer size:** output is bit-identical for buffers of 1, 17, 64, 1024 and
+  random sizes (after the effects' first 15 ms start-up ramp).
+- **Stability:** every feedback path at maximum decays (−8 → −47 dB over
+  40 s with delay feedback 93 %, 20 s reverb, shimmer, full resonance and
+  Tube); output never exceeds 0 dBFS; a parameter + MIDI fuzz at 44.1, 96 and
+  192 kHz stays finite and falls silent afterwards.
+- **State:** saving and restoring mid-render continues identically;
+  pluginval strictness 10 passes (including its state and automation tests).
+- **CPU** (one core of this machine, `am_bench`): 8 notes × 4 droplets with
+  every effect and the glitch lane busy 10.5 % at 48 kHz (target < 15 %) and
+  12.3 % at 96 kHz; worst case 16 notes × 6 droplets 27.5 %; effects alone
+  1.6 %; one plain voice 0.7 %. Factory presets use 0.4–6 %.
+- **UI:** stage paint 2.6 ms, full repaint 9.8 ms at 1100×720 under Xvfb;
+  every one of the 189 parameters has a control; 12 open/close rounds with
+  preset, tab and size changes complete without leaks or assertions.
+
+## Against the sound brief (measured, not heard)
+- Bright but not harsh: preset brightness (amplitude-weighted centroid) has a
+  median of 1.6 kHz and tops out at 5.5 kHz.
+- Controlled low end: basses sit at a 210 Hz centroid and are mono.
+- Wide but mono-safe: pads 0.52 side/mid; no preset above 0.64.
+- Everything pulses with the beat: pulse dips land every 500 ms at 120 bpm;
+  the self-playing presets' strongest rhythmic period is within 0.5 % of the
+  1/16 grid.
+- Glitch is tidy: only the programmed steps change, splices do not click.
+- Instant loops: all seven Sequences / Glitch presets play from a held chord.
+- Level: presets sit within a 6.8 dB window (loudest 400 ms).
+
+## Cut or simplified
+- MPE, user wavetables, audio input / sidechain.
+- Glitch cells have a type only; chance and mix are per lane.
+- One pattern per preset; no pattern chaining or per-step velocity.
+- No oversampling in the output limiter.
+- Quicksilver and Amalgam share the effect code but not one UI library: the
+  widgets were copied into `amalgam/Source/ui` and adapted.
+
+## Could not be verified without ears, a DAW or the game's music
+- Whether it sounds like the game. Only written descriptions were available
+  (reviews, artist blurbs); no audio was heard or analysed, and nothing
+  written was found about the user's favourite track at all. The presets are
+  built from the brief's adjectives and checked by measurement.
+- Musical quality of each preset: envelope feel, how the bells' Metal ratios
+  sound across the keyboard, whether the glitch lanes are charming or
+  annoying, reverb and chorus taste.
+- Loudness by ear (only RMS and peak were balanced).
+- Real hosts: only pluginval and the offline host were run. Windows and macOS
+  builds compile and pass unit tests in CI but were never opened.
+- The UI on a real display, HiDPI, and under real mouse and keyboard input.
+
+## Next (what to tune first)
+1. Play every preset from a keyboard and retune by ear, bells and pads first:
+   Metal amounts, B-oscillator ratios, filter envelope depth, release times.
+2. With a description of (or a listen to) the favourite track, re-voice
+   "Meniscus" and "Moth Light" toward it and add a few siblings.
+3. Glitch lane: Tape Drop depth and Reverse window length are guesses; per-cell
+   chance would make lanes less predictable.
+4. Wobble and Bounce defaults against real playing dynamics.
+5. Fade new droplets in over ~10 ms when the count changes.
+6. SIMD across droplets to cut voice cost; oversample the limiter.
