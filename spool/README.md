@@ -132,7 +132,7 @@ All six are neutral at 50 % and work in both directions on top of the preset.
   arriving over *Split Time*. *Spread* pans them.
 - **Attack / Release** — the amplifier around the whole loop.
 
-### Liquid
+### Motion
 - **Wobble** — each strike kicks a damped spring on the pitch (*Rate*,
   *Damping*); harder velocity, bigger wobble.
 - **Tilt** — *X* leans the pan and tape speed, *Y* the head tone (three
@@ -141,7 +141,7 @@ All six are neutral at 50 % and work in both directions on top of the preset.
 - **LFO** — free or synced, five shapes, to filter cutoff (heard on the next
   print), tape speed and level.
 
-### Splice & Space
+### Splice and Space
 - **Splice lane** — sixteen cells that follow the host position at *Rate*.
   Each is off or one of: Repeat 1/8, 1/16, 1/32, Reverse, Tape Stop, Gate.
   *Chance* decides how often an armed cell fires; *Mix* blends it.

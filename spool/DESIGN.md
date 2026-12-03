@@ -92,8 +92,9 @@ dropouts, hiss), **Wobble** (wow, flutter, drift, strike wobble), **Heads**
 (count, detune, split, spread), **Splice**, **Pulse**, **Space**.
 
 Pages: **Signal** (what gets printed), **Tape** (loop, wear, transport,
-heads), **Liquid** (wobble, tilt, LFO), **Splice & Space** (lane, echo,
-reverb, pulse, output). 39 factory presets: Loops, Keys, Pads, Bass, Lead,
+heads), **Motion** (wobble, tilt, LFO), **Splice** (lane, pulse, key and
+scale), **Space** (echo, reverb, output). The stage draws each sounding note
+as a chrome ribbon loop with its heads, tarnishing as it wears. 39 factory presets: Loops, Keys, Pads, Bass, Lead,
 Textures, Splice.
 
 ## 6. Engineering targets
@@ -119,4 +120,6 @@ Built as designed. Differences found on the way:
   degrees.
 - Wow depth, drift and head gains are slewed, and each loop has its own noise
   generator, after the render tests found clicks and a block-size dependence.
+- The UI has five pages instead of four: splice lane and effects did not fit
+  on one.
 - Measured results are in [NOTES.md](NOTES.md).
