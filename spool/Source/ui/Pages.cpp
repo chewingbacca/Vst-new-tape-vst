@@ -396,7 +396,7 @@ private:
         const float spread = juce::jlimit (0.0f, 1.0f, raw ("spread") + juce::jmax (0.0f, H) * 0.6f);
         const float detune = juce::jlimit (0.0f, 40.0f, raw ("head_detune") + juce::jmax (0.0f, H) * 16.0f);
 
-        // stadium, tape running clockwise, phase 0 at the top centre
+        // stadium, heads travelling clockwise, phase 0 at the top centre
         auto area = plot.reduced (16.0f, 15.0f).withTrimmedBottom (13.0f);
         const float rad = juce::jmin (area.getHeight() * 0.5f, area.getWidth() * 0.32f);
         const float straight = juce::jmax (0.0f, area.getWidth() * 0.5f - rad);
@@ -436,13 +436,6 @@ private:
         g.strokePath (loop, juce::PathStrokeType (4.6f));
         g.setGradientFill (juce::ColourGradient (juce::Colours::white, 0.0f, cy - rad, juce::Colour (0xffaab3c0), 0.0f, cy + rad, false));
         g.strokePath (loop, juce::PathStrokeType (3.2f));
-
-        // direction of travel
-        {
-            juce::Point<float> nrm;
-            const auto p = at (0.5f + 0.06f, nrm);
-            drawChevron (g, { p.x, p.y - 8.0f }, 3.0f, -1, col::inkFaint);
-        }
 
         juce::Point<float> nrm;
         for (int h = heads - 1; h >= 0; --h)

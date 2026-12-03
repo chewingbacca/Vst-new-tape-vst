@@ -49,9 +49,9 @@ namespace col
     inline juce::Colour pitchClass (int note) noexcept
     {
         const int pc = ((note % 12) + 12) % 12;
-        // circle of fifths, starting at azure so that no note wears the record head's red
-        const float hue = 0.56f + (float) ((pc * 7) % 12) / 12.0f * 0.84f;
-        return juce::Colour::fromHSV (hue - std::floor (hue), 0.70f, 0.94f, 1.0f);
+        // circle of fifths over the hues from yellow to pink: no note wears the record head's red
+        const float hue = 0.12f + (float) ((pc * 7 + 6) % 12) / 12.0f * 0.76f;
+        return juce::Colour::fromHSV (hue, 0.70f, 0.94f, 1.0f);
     }
 
     /// One colour per splice type (index = sp::SpliceType).
