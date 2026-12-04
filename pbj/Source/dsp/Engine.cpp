@@ -351,22 +351,29 @@ void Engine::render (int from, int to, const Params& p) noexcept
     const float gl[3] = { 0.6f, 0.5f * (1.0f + w), 0.5f * (1.0f - w) }, gr[3] = { 0.6f, 0.5f * (1.0f - w), 0.5f * (1.0f + w) };
     for (auto& v : pad)
     {
-        if (v.pending >= 0 && (! v.env.active() || v.env.y < 0.004f))
+        if (! v.env.active() && v.pending < 0) continue;
+        float f = 0, inc[3] {}, amp = 0;
+        auto tune = [&]
         {
-            v.note = v.pending; v.vel = v.pendingVel; v.pending = -1;
-            v.fl.reset(); v.fr.reset();
-            v.env.set (p.j_attack, p.j_decay, p.j_sustain, p.j_release, srf);
-            v.env.on();
-            const float cut = padCutSm * std::exp2 ((float) (v.note - 60) * (0.3f / 12.0f));
-            v.fl.set (cut, padK, srf); v.fr.set (cut, padK, srf);
-        }
-        if (! v.env.active()) continue;
-        const float f = midiToHz ((float) v.note) * tuneMul * padOctMul / srf;
-        const float inc[3] = { f, f * semisToRatio (-padDet), f * semisToRatio (padDet) };
-        const float amp = 0.36f * v.vel;
+            f = midiToHz ((float) v.note) * tuneMul * padOctMul / srf;
+            inc[0] = f; inc[1] = f * semisToRatio (-padDet); inc[2] = f * semisToRatio (padDet);
+            amp = 0.36f * v.vel;
+        };
+        tune();
         for (int i = from; i < to; ++i)
         {
+            if (v.pending >= 0 && (! v.env.active() || v.env.y < 0.004f))
+            {   // a stolen voice has faded: hand it to the waiting note, on this exact sample
+                v.note = v.pending; v.vel = v.pendingVel; v.pending = -1;
+                v.fl.reset(); v.fr.reset();
+                v.env.set (p.j_attack, p.j_decay, p.j_sustain, p.j_release, srf);
+                v.env.on();
+                const float cut = padCutSm * std::exp2 ((float) (v.note - 60) * (0.3f / 12.0f));
+                v.fl.set (cut, padK, srf); v.fr.set (cut, padK, srf);
+                tune();
+            }
             const float e = v.env.tick();
+            if (! v.env.active()) break;   // stop on the sample the envelope ends, so the state never depends on block size
             float l = 0.0f, r = 0.0f;
             for (int u = 0; u < 3; ++u)
             {
@@ -393,6 +400,7 @@ void Engine::render (int from, int to, const Params& p) noexcept
         for (int i = from; i < to; ++i)
         {
             const float e = bass.env.tick();
+            if (! bass.env.active()) break;
             float t = bass.ph + inc; if (t >= 1.0f) t -= 1.0f; bass.ph = t;
             bass.phSub += 0.5f * inc; if (bass.phSub >= 1.0f) bass.phSub -= 1.0f;
             const float saw = sawBl (t, inc);
@@ -409,14 +417,14 @@ void Engine::render (int from, int to, const Params& p) noexcept
     for (int c = 0; c < 3; ++c)
     {
         auto& h = crumb[c];
-        if (h.env < 1.0e-4f && h.target <= 0.0f) continue;
+        if (h.env <= 0.0f && h.target <= 0.0f) continue;
         const float pl = 0.5f * (1.0f - h.pan), pr = 0.5f * (1.0f + h.pan);
         const float f0 = midiToHz (24.0f + std::fmod (std::max (0.0f, bass.target), 12.0f)) / srf;
         const float pdec = std::exp (-1.0f / (0.022f * srf));
         for (int i = from; i < to; ++i)
         {
             if (h.target > 0.0f) { h.env += atk; if (h.env >= h.target) { h.env = h.target; h.target = 0.0f; } }
-            else h.env *= h.dec;
+            else { h.env *= h.dec; if (h.env < 1.0e-4f) { h.env = 0.0f; break; } }
             float y;
             if (c == 2)
             {
@@ -512,10 +520,11 @@ void Engine::process (float* outL, float* outR, int n, const MidiEvent* midi, in
         for (int i = 0; i < m; ++i)
         {
             float xl = l[i] + bassB[i], xr = r[i] + bassB[i];
-            dcL = xl - dcXl + dcCoef * dcL; dcXl = xl; xl = dcL;
-            dcR = xr - dcXr + dcCoef * dcR; dcXr = xr; xr = dcR;
-            l[i] = xl + tm * (fastTanh (xl * drive) * tn - xl);
-            r[i] = xr + tm * (fastTanh (xr * drive) * tn - xr);
+            xl += tm * (fastTanh (xl * drive) * tn - xl);
+            xr += tm * (fastTanh (xr * drive) * tn - xr);
+            // DC blocker after the toaster: a saturator makes DC out of any lopsided wave
+            dcL = xl - dcXl + dcCoef * dcL; dcXl = xl; l[i] = dcL;
+            dcR = xr - dcXr + dcCoef * dcR; dcXr = xr; r[i] = dcR;
         }
         tilt.process (l, r, m, crustDb);
         const float ogT = dbToGain (p.out_gain);

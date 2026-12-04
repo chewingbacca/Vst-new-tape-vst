@@ -24,17 +24,19 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
       - name: Build
-        run: cmake --build build --target Quicksilver_All Amalgam_All Spool_All qs_tests am_tests sp_tests
+        run: cmake --build build --target Quicksilver_All Amalgam_All Spool_All PBJ_All qs_tests am_tests sp_tests pbj_tests
       - name: Unit tests
         run: |
           build/tests/qs_tests
           build/amalgam/am_tests
           build/spool/sp_tests
+          build/pbj/pbj_tests
       - name: Package
         run: |
           installer/macos/make_pkg.sh build/Quicksilver_artefacts/Release "$VERSION" dist Quicksilver
           installer/macos/make_pkg.sh build/amalgam/Amalgam_artefacts/Release "$VERSION" dist Amalgam
           installer/macos/make_pkg.sh build/spool/Spool_artefacts/Release "$VERSION" dist Spool
+          installer/macos/make_pkg.sh build/pbj/PBJ_artefacts/Release "$VERSION" dist PBJ
       - uses: actions/upload-artifact@v4
         with:
           name: Installers-macOS
@@ -49,12 +51,13 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
-        run: cmake --build build --config Release --parallel --target Quicksilver_All Amalgam_All Spool_All qs_tests am_tests sp_tests
+        run: cmake --build build --config Release --parallel --target Quicksilver_All Amalgam_All Spool_All PBJ_All qs_tests am_tests sp_tests pbj_tests
       - name: Unit tests
         run: |
           build\tests\Release\qs_tests.exe
           build\amalgam\Release\am_tests.exe
           build\spool\Release\sp_tests.exe
+          build\pbj\Release\pbj_tests.exe
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -70,9 +73,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $iscc "/DProduct=Spool" "/DProductGuid=6E0D4A91-2C58-4B7E-A3F6-19C8D5B27E40" "/DAppVersion=$env:VERSION" "/DArtefacts=$PWD\build\spool\Spool_artefacts\Release" "/DOutDir=$PWD\dist" installer\windows\quicksilver.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $iscc "/DProduct=PBJ" "/DProductGuid=9A4F27C3-5D18-4E6B-B0A2-3C71E8D94F56" "/DAppVersion=$env:VERSION" "/DArtefacts=$PWD\build\pbj\PBJ_artefacts\Release" "/DOutDir=$PWD\dist" installer\windows\quicksilver.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build\Quicksilver_artefacts\Release\VST3\Quicksilver.vst3, build\Quicksilver_artefacts\Release\Standalone\Quicksilver.exe -DestinationPath "dist\Quicksilver-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\amalgam\Amalgam_artefacts\Release\VST3\Amalgam.vst3, build\amalgam\Amalgam_artefacts\Release\Standalone\Amalgam.exe -DestinationPath "dist\Amalgam-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\spool\Spool_artefacts\Release\VST3\Spool.vst3, build\spool\Spool_artefacts\Release\Standalone\Spool.exe -DestinationPath "dist\Spool-$env:VERSION-Windows-manual.zip"
+          Compress-Archive -Path build\pbj\PBJ_artefacts\Release\VST3\PBJ.vst3, build\pbj\PBJ_artefacts\Release\Standalone\PBJ.exe -DestinationPath "dist\PBJ-$env:VERSION-Windows-manual.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Installers-Windows

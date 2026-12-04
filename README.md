@@ -18,6 +18,9 @@ editor is a reflective blob that draws the grain cloud as it plays.
 > **[Amalgam](amalgam/README.md)**, a liquid-metal synthesizer, and
 > **[Spool](spool/README.md)**, a tape-loop synthesizer where every note is a
 > loop of "mercury tape" that wears as it plays.
+>
+> **[PB&J](pbj/README.md)** is a separate, sandwich-themed synthesizer in the same repository: **P**ads, **B**ass and **J**ams,
+> where the bass takes its notes from the chord you hold and the two make room for each other.
 
 ## Install (Windows and macOS)
 
@@ -25,7 +28,7 @@ Installers are built by GitHub Actions on every push
 (`.github/workflows/build.yml`). To get them: open the repository's
 **Actions** tab, pick the latest green **Build installers** run, and download
 the **Installers-Windows** or **Installers-macOS** artifact at the bottom of
-the page (each holds the Quicksilver, Amalgam and Spool installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
+the page (each holds the Quicksilver, Amalgam, Spool and PB&J installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
 Release.
 
 There is also a **[preset bank for Serum 2](serum2/README.md)** in the same character: 96 presets, download
