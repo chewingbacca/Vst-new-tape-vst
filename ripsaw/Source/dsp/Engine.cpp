@@ -50,7 +50,8 @@ void Engine::prepare (double sampleRate, int)
     sr = sampleRate; srf = (float) sampleRate;
     clock.prepare (sr);
     glitch.prepare (srf); echo.prepare (srf); reverb.prepare (srf); limiter.prepare (srf);
-    for (auto* s : { &synthLvl, &brkLvl, &pumpS, &cabS, &outGainS }) s->setTime (0.02f, srf);
+    for (auto* s : { &synthLvl, &brkLvl, &pumpS, &cabS, &outGainS, &goreS, &loudS }) s->setTime (0.02f, srf);
+    goreFadeStep = 1.0f / (0.015f * srf);
     bendS.setTime (0.004f, srf / kTick);
     followA = 1.0f - std::exp (-1.0f / (0.002f * srf));
     followR = 1.0f - std::exp (-1.0f / (0.11f * srf));
@@ -410,7 +411,15 @@ void Engine::render (int from, int to, const Params& p) noexcept
         drmR[i] = fastTanh ((d + 1.0f * hh) * brkGain) * brkNorm;
 
         // ---- gore, cabinet, pump
-        float xl = gore (p.gore_type, synL[i], goreGain), xr = gore (p.gore_type, synR[i], goreGain);
+        const float gg = goreS.next (goreGain);
+        if (p.gore_type != goreNow) { gorePrev = goreNow; goreNow = p.gore_type; goreFade = 0.0f; }
+        float xl = gore (goreNow, synL[i], gg), xr = gore (goreNow, synR[i], gg);
+        if (goreFade < 1.0f)
+        {   // a change of shaper is cross-faded over 15 ms, or it clicks
+            xl = gore (gorePrev, synL[i], gg) + goreFade * (xl - gore (gorePrev, synL[i], gg));
+            xr = gore (gorePrev, synR[i], gg) + goreFade * (xr - gore (gorePrev, synR[i], gg));
+            goreFade += goreFadeStep;
+        }
         toneL[0] += toneA * (xl - toneL[0]); toneL[1] += toneA * (toneL[0] - toneL[1]); xl = toneL[1];
         toneR[0] += toneA * (xr - toneR[0]); toneR[1] += toneA * (toneR[0] - toneR[1]); xr = toneR[1];
         cabHpL += 0.004f * (xl - cabHpL); cabHpR += 0.004f * (xr - cabHpR);   // also removes the DC a lopsided shaper makes
@@ -440,6 +449,7 @@ void Engine::process (float* outL, float* outR, int n, const MidiEvent* midi, in
         echoWet = p.echo_on ? p.echo_mix : 0.0f; revWet = p.rev_on ? p.rev_mix : 0.0f;
         crushRate = p.crush_rate; crushBits = p.crush_bits; brkCrush = p.brk_crush;
         controlTick (p);
+        goreS.reset (goreGain); loudS.reset (loudGain); goreNow = gorePrev = p.gore_type; goreFade = 1.0f;
     }
 
     int done = 0, mi = 0;
@@ -474,7 +484,8 @@ void Engine::process (float* outL, float* outR, int n, const MidiEvent* midi, in
         const float ogT = dbToGain (p.out_gain);
         for (int i = 0; i < m; ++i)
         {
-            float xl = softClipCubic (l[i] * loudGain), xr = softClipCubic (r[i] * loudGain);
+            const float lg = 0.35f * loudS.next (loudGain);
+            float xl = softClipCubic (l[i] * lg), xr = softClipCubic (r[i] * lg);
             dcL = xl - dcXl + dcCoef * dcL; dcXl = xl;
             dcR = xr - dcXr + dcCoef * dcR; dcXr = xr;
             const float og = outGainS.next (ogT);

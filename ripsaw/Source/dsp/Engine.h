@@ -164,6 +164,9 @@ private:
     float toneL[2] {}, toneR[2] {}, cabHpL = 0, cabHpR = 0;
     Svf cabPkL, cabPkR, cabLpL, cabLpR;
     Smooth synthLvl, brkLvl, pumpS, cabS, outGainS;
+    Smooth goreS, loudS;
+    int goreNow = 0, gorePrev = 0;
+    float goreFade = 1.0f, goreFadeStep = 0.001f;
     float echoWet = 0, revWet = 0, crushRate = 0, crushBits = 0, brkCrush = 0;
     Crusher brkCrusher, masterCrusher;
 

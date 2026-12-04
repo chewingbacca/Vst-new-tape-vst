@@ -14,7 +14,7 @@ RS_F (master_tune, "Tune",      -100, 100, 0, "ct", 0, "play")
 RS_F (vel_sens,    "Velocity",     0, 1, 0.4f, "%", 0, "play")
 
 // ---- blade: the synth
-RS_C (osc_wave,    "Wave",        "Saw|Square|Scream", 0, "osc")
+RS_C (osc_wave,    "Wave",        "Saw|Square|Sine", 0, "osc")
 RS_C (osc_octave,  "Octave",      "-2|-1|0|+1", 2, "osc")
 RS_F (osc_detune,  "Detune",       0, 1, 0.5f, "%", 0, "osc")
 RS_F (osc_sync,    "Scream",       0, 1, 0.3f, "%", 0, "osc")
