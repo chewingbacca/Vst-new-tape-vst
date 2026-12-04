@@ -1,0 +1,84 @@
+// Every RIPSAW parameter, in host order. Included several times with different macro definitions.
+//   RS_F (id, name, min, max, default, unit, mid, group)   float
+//   RS_C (id, name, "A|B|C" or "@div", default, group)      choice
+//   RS_B (id, name, default, group)                         switch
+//   RS_I (id, name, min, max, default, unit, group)         integer
+// The five step lanes (k_s1.., s_s1.., h_s1.., x_s1.., g_s1..) are added in code.
+
+RS_F (synth_level, "Blade Level",  0, 1, 0.8f, "%", 0, "mix")
+RS_F (brk_level,   "Break Level",  0, 1, 0.8f, "%", 0, "mix")
+RS_F (rage,        "Rage",         0, 1, 0.5f, "%", 0, "mix")
+RS_F (out_gain,    "Output",     -24, 12, 0, "dB", 0, "mix")
+RS_F (bend_range,  "Bend Range",   0, 24, 2, "st", 0, "play")
+RS_F (master_tune, "Tune",      -100, 100, 0, "ct", 0, "play")
+RS_F (vel_sens,    "Velocity",     0, 1, 0.4f, "%", 0, "play")
+
+// ---- blade: the synth
+RS_C (osc_wave,    "Wave",        "Saw|Square|Scream", 0, "osc")
+RS_C (osc_octave,  "Octave",      "-2|-1|0|+1", 2, "osc")
+RS_F (osc_detune,  "Detune",       0, 1, 0.5f, "%", 0, "osc")
+RS_F (osc_sync,    "Scream",       0, 1, 0.3f, "%", 0, "osc")
+RS_F (osc_sub,     "Sub",          0, 1, 0.3f, "%", 0, "osc")
+RS_F (osc_noise,   "Noise",        0, 1, 0, "%", 0, "osc")
+RS_C (voice_mode,  "Voices",      "Poly|Mono", 0, "osc")
+RS_F (glide,       "Glide",        0, 0.5f, 0.05f, "s", 0.1f, "osc")
+RS_F (pitch_env,   "Dive",       -24, 24, 0, "st", 0, "osc")
+RS_F (pitch_time,  "Dive Time", 0.005f, 1, 0.08f, "s", 0.1f, "osc")
+
+RS_C (flt_type,    "Filter",      "Low|Band|Vowel", 0, "filter")
+RS_F (flt_cutoff,  "Cutoff",      40, 16000, 2500, "Hz", 1200, "filter")
+RS_F (flt_reso,    "Resonance",    0, 1, 0.2f, "%", 0, "filter")
+RS_F (flt_env,     "Filter Env",  -1, 1, 0.4f, "%", 0, "filter")
+RS_F (flt_decay,   "Filter Decay", 0.01f, 3, 0.3f, "s", 0.3f, "filter")
+RS_F (wub_amt,     "Wub",          0, 1, 0, "%", 0, "filter")
+RS_C (wub_div,     "Wub Rate",    "@div", 7, "filter")
+RS_C (wub_shape,   "Wub Shape",   "Sine|Saw|Square", 0, "filter")
+
+RS_F (amp_attack,  "Attack",   0.001f, 3, 0.003f, "s", 0.2f, "amp")
+RS_F (amp_decay,   "Decay",     0.01f, 4, 0.4f, "s", 0.5f, "amp")
+RS_F (amp_sustain, "Sustain",      0, 1, 0.8f, "%", 0, "amp")
+RS_F (amp_release, "Release",   0.01f, 6, 0.15f, "s", 0.5f, "amp")
+
+// ---- gore: distortion and cabinet on the whole synth, so chords grind together
+RS_C (gore_type,   "Gore",        "Tube|Fuzz|Fold|Rectify", 0, "gore")
+RS_F (gore_drive,  "Drive",        0, 1, 0.5f, "%", 0, "gore")
+RS_F (gore_tone,   "Tone",         0, 1, 0.6f, "%", 0, "gore")
+RS_F (gore_cab,    "Cabinet",      0, 1, 0.3f, "%", 0, "gore")
+
+// ---- break: synthesized drums on a step grid
+RS_C (brk_run,     "Break Runs",  "With Keys|With Host|Off", 0, "break")
+RS_C (brk_div,     "Break Rate",  "@div", 10, "break")
+RS_F (brk_swing,   "Swing",        0, 0.75f, 0, "%", 0, "break")
+RS_I (brk_len,     "Break Length", 2, 16, 16, "steps", "break")
+RS_F (brk_chaos,   "Chaos",        0, 1, 0, "%", 0, "break")
+RS_F (kick_tune,   "Kick Tune",    0, 1, 0.4f, "%", 0, "break")
+RS_F (kick_decay,  "Kick Decay",   0, 1, 0.5f, "%", 0, "break")
+RS_F (kick_drive,  "Kick Drive",   0, 1, 0.4f, "%", 0, "break")
+RS_F (snare_tune,  "Snare Tune",   0, 1, 0.5f, "%", 0, "break")
+RS_F (snare_snap,  "Snare Snap",   0, 1, 0.6f, "%", 0, "break")
+RS_F (snare_decay, "Snare Decay",  0, 1, 0.5f, "%", 0, "break")
+RS_F (hat_tone,    "Hat Tone",     0, 1, 0.5f, "%", 0, "break")
+RS_F (hat_decay,   "Hat Decay",    0, 1, 0.4f, "%", 0, "break")
+RS_F (brk_drive,   "Break Drive",  0, 1, 0.4f, "%", 0, "break")
+RS_F (brk_crush,   "Break Crush",  0, 1, 0.2f, "%", 0, "break")
+RS_F (pump,        "Pump",         0, 1, 0.4f, "%", 0, "break")
+
+// ---- glitch: beat-locked repeats, reverses and drops on everything
+RS_B (gl_on,       "Glitch On",    false, "glitch")
+RS_C (gl_div,      "Glitch Rate", "@div", 10, "glitch")
+RS_F (gl_prob,     "Glitch Chance", 0, 1, 1, "%", 0, "glitch")
+RS_F (gl_mix,      "Glitch Mix",   0, 1, 1, "%", 0, "glitch")
+
+// ---- master
+RS_F (crush_bits,  "Bit Crush",    0, 1, 0, "%", 0, "master")
+RS_F (crush_rate,  "Rate Crush",   0, 1, 0, "%", 0, "master")
+RS_B (echo_on,     "Echo On",      false, "master")
+RS_F (echo_mix,    "Echo Mix",     0, 1, 0.2f, "%", 0, "master")
+RS_C (echo_div,    "Echo Time",   "@div", 6, "master")
+RS_F (echo_fb,     "Echo Feedback", 0, 0.9f, 0.4f, "%", 0, "master")
+RS_B (rev_on,      "Hall On",      true, "master")
+RS_F (rev_mix,     "Hall Mix",     0, 1, 0.15f, "%", 0, "master")
+RS_F (rev_decay,   "Hall Decay", 0.3f, 14, 2.5f, "s", 3.0f, "master")
+RS_F (rev_size,    "Hall Size",    0, 1, 0.6f, "%", 0, "master")
+RS_F (loud,        "Loud",         0, 1, 0.3f, "%", 0, "master")
+RS_B (lim_on,      "Limiter",      true, "master")
