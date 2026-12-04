@@ -24,7 +24,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
       - name: Build
-        run: cmake --build build --target Quicksilver_All Amalgam_All Spool_All PBJ_All Ripsaw_All qs_tests am_tests sp_tests pbj_tests rs_tests
+        run: cmake --build build --target Quicksilver_All Amalgam_All Spool_All PBJ_All Ripsaw_All Whiteout_All qs_tests am_tests sp_tests pbj_tests rs_tests wo_tests
       - name: Unit tests
         run: |
           build/tests/qs_tests
@@ -32,6 +32,7 @@ jobs:
           build/spool/sp_tests
           build/pbj/pbj_tests
           build/ripsaw/rs_tests
+          build/whiteout/wo_tests
       - name: Package
         run: |
           installer/macos/make_pkg.sh build/Quicksilver_artefacts/Release "$VERSION" dist Quicksilver
@@ -39,6 +40,7 @@ jobs:
           installer/macos/make_pkg.sh build/spool/Spool_artefacts/Release "$VERSION" dist Spool
           installer/macos/make_pkg.sh build/pbj/PBJ_artefacts/Release "$VERSION" dist PBJ
           installer/macos/make_pkg.sh build/ripsaw/Ripsaw_artefacts/Release "$VERSION" dist Ripsaw
+          installer/macos/make_pkg.sh build/whiteout/Whiteout_artefacts/Release "$VERSION" dist Whiteout
       - uses: actions/upload-artifact@v4
         with:
           name: Installers-macOS
@@ -53,7 +55,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
-        run: cmake --build build --config Release --parallel --target Quicksilver_All Amalgam_All Spool_All PBJ_All Ripsaw_All qs_tests am_tests sp_tests pbj_tests rs_tests
+        run: cmake --build build --config Release --parallel --target Quicksilver_All Amalgam_All Spool_All PBJ_All Ripsaw_All Whiteout_All qs_tests am_tests sp_tests pbj_tests rs_tests wo_tests
       - name: Unit tests
         run: |
           build\tests\Release\qs_tests.exe
@@ -61,6 +63,7 @@ jobs:
           build\spool\Release\sp_tests.exe
           build\pbj\Release\pbj_tests.exe
           build\ripsaw\Release\rs_tests.exe
+          build\whiteout\Release\wo_tests.exe
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -80,11 +83,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $iscc "/DProduct=Ripsaw" "/DProductGuid=C2E85B17-6F3A-4D90-9B4E-51A7D0E3C862" "/DAppVersion=$env:VERSION" "/DArtefacts=$PWD\build\ripsaw\Ripsaw_artefacts\Release" "/DOutDir=$PWD\dist" installer\windows\quicksilver.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $iscc "/DProduct=Whiteout" "/DProductGuid=7D31F0A4-B8C6-4E25-A1D9-0F6B3C92E7A5" "/DAppVersion=$env:VERSION" "/DArtefacts=$PWD\build\whiteout\Whiteout_artefacts\Release" "/DOutDir=$PWD\dist" installer\windows\quicksilver.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build\Quicksilver_artefacts\Release\VST3\Quicksilver.vst3, build\Quicksilver_artefacts\Release\Standalone\Quicksilver.exe -DestinationPath "dist\Quicksilver-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\amalgam\Amalgam_artefacts\Release\VST3\Amalgam.vst3, build\amalgam\Amalgam_artefacts\Release\Standalone\Amalgam.exe -DestinationPath "dist\Amalgam-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\spool\Spool_artefacts\Release\VST3\Spool.vst3, build\spool\Spool_artefacts\Release\Standalone\Spool.exe -DestinationPath "dist\Spool-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\pbj\PBJ_artefacts\Release\VST3\PBJ.vst3, build\pbj\PBJ_artefacts\Release\Standalone\PBJ.exe -DestinationPath "dist\PBJ-$env:VERSION-Windows-manual.zip"
           Compress-Archive -Path build\ripsaw\Ripsaw_artefacts\Release\VST3\Ripsaw.vst3, build\ripsaw\Ripsaw_artefacts\Release\Standalone\Ripsaw.exe -DestinationPath "dist\Ripsaw-$env:VERSION-Windows-manual.zip"
+          Compress-Archive -Path build\whiteout\Whiteout_artefacts\Release\VST3\Whiteout.vst3, build\whiteout\Whiteout_artefacts\Release\Standalone\Whiteout.exe -DestinationPath "dist\Whiteout-$env:VERSION-Windows-manual.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: Installers-Windows

@@ -1,0 +1,75 @@
+// Every WHITEOUT parameter, in host order. Included several times with different macro definitions.
+//   WO_F (id, name, min, max, default, unit, mid, group)   float
+//   WO_C (id, name, "A|B|C" or "@div", default, group)      choice
+//   WO_B (id, name, default, group)                         switch
+//   WO_I (id, name, min, max, default, unit, group)         integer
+// The two step lanes (a_s1.., g_s1..) are added in code.
+
+WO_F (out_gain,    "Output",     -24, 12, 0, "dB", 0, "mix")
+WO_F (bend_range,  "Bend Range",   0, 24, 2, "st", 0, "play")
+WO_F (master_tune, "Tune",      -100, 100, 0, "ct", 0, "play")
+WO_F (vel_sens,    "Velocity",     0, 1, 0.3f, "%", 0, "play")
+
+// ---- snow: the synth
+WO_C (osc_wave,    "Wave",        "Super Saw|Pulse|Chip", 0, "osc")
+WO_C (osc_octave,  "Octave",      "-2|-1|0|+1", 2, "osc")
+WO_F (osc_detune,  "Detune",       0, 1, 0.5f, "%", 0, "osc")
+WO_F (osc_width,   "Width",        0, 1, 0.8f, "%", 0, "osc")
+WO_F (osc_pw,      "Pulse Width", 0.05f, 0.5f, 0.5f, "%", 0, "osc")
+WO_F (osc_layer,   "Octave Layer", 0, 1, 0.2f, "%", 0, "osc")
+WO_F (osc_sub,     "Sub",          0, 1, 0.2f, "%", 0, "osc")
+WO_F (osc_noise,   "Noise",        0, 1, 0, "%", 0, "osc")
+WO_F (drift,       "Wobble",       0, 1, 0.15f, "%", 0, "osc")
+WO_C (voice_mode,  "Voices",      "Poly|Mono", 0, "osc")
+WO_F (glide,       "Glide",        0, 0.5f, 0.04f, "s", 0.1f, "osc")
+
+WO_C (flt_type,    "Filter",      "Low|High|Band", 0, "filter")
+WO_F (flt_cutoff,  "Cutoff",      40, 18000, 6000, "Hz", 1500, "filter")
+WO_F (flt_reso,    "Resonance",    0, 1, 0.15f, "%", 0, "filter")
+WO_F (flt_env,     "Filter Env",  -1, 1, 0.2f, "%", 0, "filter")
+WO_F (flt_decay,   "Filter Decay", 0.01f, 3, 0.25f, "s", 0.3f, "filter")
+
+WO_F (amp_attack,  "Attack",   0.001f, 3, 0.003f, "s", 0.2f, "amp")
+WO_F (amp_decay,   "Decay",     0.01f, 4, 0.4f, "s", 0.5f, "amp")
+WO_F (amp_sustain, "Sustain",      0, 1, 0.7f, "%", 0, "amp")
+WO_F (amp_release, "Release",   0.01f, 6, 0.3f, "s", 0.5f, "amp")
+
+// ---- flurry: the arpeggiator
+WO_B (arp_on,      "Arp On",       false, "arp")
+WO_C (arp_mode,    "Arp Mode",    "Up|Down|Up Down|Random|As Played|Chord", 0, "arp")
+WO_C (arp_div,     "Arp Rate",    "@div", 10, "arp")
+WO_I (arp_oct,     "Arp Octaves",  1, 4, 2, "oct", "arp")
+WO_F (arp_gate,    "Arp Gate",  0.05f, 1, 0.6f, "%", 0, "arp")
+WO_F (arp_swing,   "Arp Swing",    0, 0.75f, 0, "%", 0, "arp")
+WO_I (arp_len,     "Arp Length",   2, 16, 16, "steps", "arp")
+WO_F (arp_glitch,  "Arp Glitch",   0, 1, 0, "%", 0, "arp")
+
+// ---- space, BEFORE the pump and the distortion: that order is the sound
+WO_F (chorus,      "Chorus",       0, 1, 0.3f, "%", 0, "space")
+WO_B (echo_on,     "Echo On",      true, "space")
+WO_F (echo_mix,    "Echo Mix",     0, 1, 0.25f, "%", 0, "space")
+WO_C (echo_div,    "Echo Time",   "@div", 6, "space")
+WO_F (echo_fb,     "Echo Feedback", 0, 0.9f, 0.45f, "%", 0, "space")
+WO_B (rev_on,      "Reverb On",    true, "space")
+WO_F (rev_mix,     "Reverb Mix",   0, 1, 0.35f, "%", 0, "space")
+WO_F (rev_decay,   "Reverb Decay", 0.3f, 12, 3.5f, "s", 3.0f, "space")
+WO_F (rev_size,    "Reverb Size",  0, 1, 0.7f, "%", 0, "space")
+WO_F (rev_shimmer, "Shimmer",      0, 1, 0, "%", 0, "space")
+
+// ---- gate and pump: rhythm cut into the wet sound
+WO_B (gate_on,     "Gate On",      false, "gate")
+WO_C (gate_div,    "Gate Rate",   "@div", 10, "gate")
+WO_F (gate_depth,  "Gate Depth",   0, 1, 1, "%", 0, "gate")
+WO_F (gate_smooth, "Gate Smooth",  0, 1, 0.2f, "%", 0, "gate")
+WO_F (pump_amt,    "Pump",         0, 1, 0.6f, "%", 0, "pump")
+WO_C (pump_div,    "Pump Rate",   "@div", 4, "pump")
+WO_F (pump_shape,  "Pump Release", 0, 1, 0.5f, "%", 0, "pump")
+
+// ---- blowout: everything above, reverb included, goes through this
+WO_C (blow_type,   "Blowout",     "Warm|Hard|Fold", 0, "blow")
+WO_F (blow_drive,  "Drive",        0, 1, 0.45f, "%", 0, "blow")
+WO_F (blow_tone,   "Tone",         0, 1, 0.75f, "%", 0, "blow")
+WO_F (crush_bits,  "Bit Crush",    0, 1, 0, "%", 0, "blow")
+WO_F (crush_rate,  "Rate Crush",   0, 1, 0, "%", 0, "blow")
+WO_F (squash,      "Squash",       0, 1, 0.4f, "%", 0, "blow")
+WO_B (lim_on,      "Limiter",      true, "master")

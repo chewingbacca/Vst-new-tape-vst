@@ -24,7 +24,7 @@ command -v ccache >/dev/null 2>&1 && EXTRA+=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccach
 cmake -S . -B build "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DQS_COPY_AFTER_BUILD=$INSTALL "${EXTRA[@]}"
 cmake --build build --config Release --parallel
 ctest --test-dir build --output-on-failure -C Release
-if [ "$QA" = 1 ]; then python3 tools/qa.py; python3 amalgam/tools/qa.py; python3 spool/tools/qa.py; python3 pbj/tools/qa.py; python3 ripsaw/tools/qa.py; fi
+if [ "$QA" = 1 ]; then python3 tools/qa.py; python3 amalgam/tools/qa.py; python3 spool/tools/qa.py; python3 pbj/tools/qa.py; python3 ripsaw/tools/qa.py; python3 whiteout/tools/qa.py; fi
 echo
 echo "Built: build/Quicksilver_artefacts/Release/VST3/Quicksilver.vst3"
 echo "       build/Quicksilver_artefacts/Release/Standalone/"
@@ -36,3 +36,5 @@ echo "       build/pbj/PBJ_artefacts/Release/VST3/PBJ.vst3"
 echo "       build/pbj/PBJ_artefacts/Release/Standalone/"
 echo "       build/ripsaw/Ripsaw_artefacts/Release/VST3/Ripsaw.vst3"
 echo "       build/ripsaw/Ripsaw_artefacts/Release/Standalone/"
+echo "       build/whiteout/Whiteout_artefacts/Release/VST3/Whiteout.vst3"
+echo "       build/whiteout/Whiteout_artefacts/Release/Standalone/"
