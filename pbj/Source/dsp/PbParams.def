@@ -1,0 +1,81 @@
+// Every PB&J parameter, in host order. Included several times with different macro definitions.
+//   PBJ_F (id, name, min, max, default, unit, mid, group)     float
+//   PBJ_C (id, name, "A|B|C" or "@div", default, group)        choice (int)
+//   PBJ_B (id, name, default, group)                           switch
+//   PBJ_I (id, name, min, max, default, unit, group)           integer
+// The three jam lanes (pb_s1.., j_s1.., c_s1..) are added in code.
+
+// ---- the sandwich: how much of each layer
+PBJ_F (mix_pb,     "Peanut Butter", 0, 1, 0.8f, "%", 0, "mix")
+PBJ_F (mix_jelly,  "Jelly",         0, 1, 0.8f, "%", 0, "mix")
+PBJ_F (mix_jam,    "Jam",           0, 1, 0.7f, "%", 0, "mix")
+PBJ_F (bread,      "Bread",         0, 1, 0.7f, "%", 0, "mix")
+PBJ_F (out_gain,   "Output",      -24, 12, 0, "dB", 0, "out")
+PBJ_F (bend_range, "Bend Range",    0, 12, 2, "st", 0, "play")
+PBJ_F (master_tune,"Tune",       -100, 100, 0, "ct", 0, "play")
+PBJ_F (vel_sens,   "Velocity",      0, 1, 0.5f, "%", 0, "play")
+
+// ---- peanut butter: the bass
+PBJ_C (pb_follow,  "Bass Follows", "Lowest Note|Chord Root|Split", 1, "pb")
+PBJ_I (pb_split,   "Split Point",  36, 72, 60, "note", "pb")
+PBJ_C (pb_octave,  "Bass Octave",  "Low|Mid|High", 1, "pb")
+PBJ_F (pb_shape,   "Shape",         0, 1, 0.2f, "%", 0, "pb")
+PBJ_F (pb_crunch,  "Crunch",        0, 1, 0.25f, "%", 0, "pb")
+PBJ_F (pb_sub,     "Sub",           0, 1, 0.5f, "%", 0, "pb")
+PBJ_F (pb_cutoff,  "Cutoff",       40, 8000, 500, "Hz", 500, "pb")
+PBJ_F (pb_reso,    "Resonance",     0, 1, 0.2f, "%", 0, "pb")
+PBJ_F (pb_env,     "Filter Env",    0, 1, 0.5f, "%", 0, "pb")
+PBJ_F (pb_decay,   "Decay",     0.02f, 2, 0.3f, "s", 0.3f, "pb")
+PBJ_F (pb_sustain, "Sustain",       0, 1, 0.7f, "%", 0, "pb")
+PBJ_F (pb_release, "Release",   0.01f, 2, 0.12f, "s", 0.2f, "pb")
+PBJ_F (pb_glide,   "Glide",         0, 0.5f, 0.03f, "s", 0.08f, "pb")
+PBJ_F (pb_space,   "Bass To FX",    0, 1, 0.1f, "%", 0, "pb")
+
+// ---- jelly: the pad
+PBJ_F (j_shape,    "Shape",         0, 1, 0.3f, "%", 0, "jelly")
+PBJ_C (j_octave,   "Octave",       "-1|0|+1", 1, "jelly")
+PBJ_F (j_detune,   "Detune",        0, 1, 0.4f, "%", 0, "jelly")
+PBJ_F (j_sweet,    "Sweet",         0, 1, 0.2f, "%", 0, "jelly")
+PBJ_F (j_cutoff,   "Cutoff",       80, 16000, 2200, "Hz", 1500, "jelly")
+PBJ_F (j_reso,     "Resonance",     0, 1, 0.15f, "%", 0, "jelly")
+PBJ_F (j_attack,   "Attack",   0.002f, 4, 0.25f, "s", 0.4f, "jelly")
+PBJ_F (j_decay,    "Decay",     0.05f, 6, 1.5f, "s", 1.0f, "jelly")
+PBJ_F (j_sustain,  "Sustain",       0, 1, 0.8f, "%", 0, "jelly")
+PBJ_F (j_release,  "Release",   0.02f, 8, 0.9f, "s", 1.0f, "jelly")
+PBJ_F (j_wobble,   "Wobble",        0, 1, 0.3f, "%", 0, "jelly")
+PBJ_F (j_wobble_rate, "Wobble Rate", 0.05f, 8, 0.6f, "Hz", 1.0f, "jelly")
+PBJ_F (j_chorus,   "Chorus",        0, 1, 0.4f, "%", 0, "jelly")
+PBJ_F (j_width,    "Width",         0, 1, 0.8f, "%", 0, "jelly")
+
+// ---- jams: the groove
+PBJ_B (jam_on,     "Jam On",        true, "jam")
+PBJ_C (jam_div,    "Jam Rate",     "@div", 10, "jam")
+PBJ_F (jam_swing,  "Swing",         0, 0.75f, 0, "%", 0, "jam")
+PBJ_I (jam_len,    "Jam Length",    2, 16, 16, "steps", "jam")
+PBJ_F (jam_mess,   "Mess",          0, 1, 0, "%", 0, "jam")
+PBJ_F (jam_chop,   "Chop",          0, 1, 0.5f, "%", 0, "jam")
+PBJ_F (jam_gate,   "Gate",       0.1f, 1, 0.6f, "%", 0, "jam")
+PBJ_F (c_level,    "Crumbs",        0, 1, 0.6f, "%", 0, "jam")
+PBJ_F (c_tone,     "Crumb Tone",    0, 1, 0.5f, "%", 0, "jam")
+PBJ_F (c_decay,    "Crumb Decay",   0, 1, 0.5f, "%", 0, "jam")
+
+// ---- bread: what holds the layers together
+PBJ_F (squish,     "Squish",        0, 1, 0.5f, "%", 0, "bread")
+PBJ_F (carve,      "Carve",         0, 1, 0.4f, "%", 0, "bread")
+PBJ_F (spread,     "Spread",        0, 1, 0.3f, "%", 0, "bread")
+PBJ_F (stick,      "Stick",         0, 1, 0.3f, "%", 0, "bread")
+PBJ_F (toast,      "Toast",         0, 1, 0.2f, "%", 0, "bread")
+PBJ_F (crust,      "Crust",        -1, 1, 0, "%", 0, "bread")
+
+// ---- the plate: echo, room, limiter
+PBJ_B (echo_on,    "Echo On",       false, "fx")
+PBJ_F (echo_mix,   "Echo Mix",      0, 1, 0.25f, "%", 0, "fx")
+PBJ_C (echo_div,   "Echo Time",    "@div", 6, "fx")
+PBJ_F (echo_fb,    "Echo Feedback", 0, 0.9f, 0.4f, "%", 0, "fx")
+PBJ_F (echo_tone,  "Echo Tone",     0, 1, 0.5f, "%", 0, "fx")
+PBJ_B (rev_on,     "Room On",       true, "fx")
+PBJ_F (rev_mix,    "Room Mix",      0, 1, 0.22f, "%", 0, "fx")
+PBJ_F (rev_decay,  "Room Decay", 0.3f, 12, 2.5f, "s", 2.5f, "fx")
+PBJ_F (rev_size,   "Room Size",     0, 1, 0.6f, "%", 0, "fx")
+PBJ_F (rev_bright, "Room Bright",   0, 1, 0.6f, "%", 0, "fx")
+PBJ_B (lim_on,     "Limiter",       true, "fx")

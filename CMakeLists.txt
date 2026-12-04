@@ -92,3 +92,4 @@ endif()
 # ---- Amalgam (synthesizer) ---------------------------------------------------
 add_subdirectory(amalgam)
 add_subdirectory(spool)
+add_subdirectory(pbj)
