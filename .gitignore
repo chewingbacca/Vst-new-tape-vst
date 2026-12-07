@@ -10,3 +10,7 @@ compile_commands.json
 !docs/screenshots/*.png
 !amalgam/docs/screenshots/*.png
 !spool/docs/screenshots/*.png
+!pbj/docs/screenshots/*.png
+!ripsaw/docs/screenshots/*.png
+!whiteout/docs/screenshots/*.png
+!weft/docs/screenshots/*.png
