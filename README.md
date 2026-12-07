@@ -27,6 +27,9 @@ editor is a reflective blob that draws the grain cloud as it plays.
 >
 > **[WHITEOUT](whiteout/README.md)** is a lead and arp synth for blown-out electroclash / cloud-rap beats: a wide detuned synth is
 > drowned in echo and reverb first, and only then pumped, gated, distorted and squashed.
+>
+> **[WEFT](weft/README.md)** is a multi-location granular synth: drop in a long sample and up to nine grain streams read
+> different places in it at once, travelling, crossing and reacting to each other.
 
 ## Install (Windows and macOS)
 
@@ -34,7 +37,7 @@ Installers are built by GitHub Actions on every push
 (`.github/workflows/build.yml`). To get them: open the repository's
 **Actions** tab, pick the latest green **Build installers** run, and download
 the **Installers-Windows** or **Installers-macOS** artifact at the bottom of
-the page (each holds the Quicksilver, Amalgam, Spool, PB&J, RIPSAW and WHITEOUT installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
+the page (each holds the Quicksilver, Amalgam, Spool, PB&J, RIPSAW, WHITEOUT and WEFT installers). Pushing a tag such as `v1.0.0` also publishes them as a GitHub
 Release.
 
 There is also a **[preset bank for Serum 2](serum2/README.md)** in the same character: 96 presets, download

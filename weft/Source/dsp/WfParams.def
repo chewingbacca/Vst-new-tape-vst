@@ -1,0 +1,58 @@
+// Every WEFT parameter, in host order. Included several times with different macro definitions.
+//   WF_F (id, name, min, max, default, unit, mid, group)   float
+//   WF_C (id, name, "A|B|C" or "@div", default, group)      choice
+//   WF_B (id, name, default, group)                         switch
+//   WF_I (id, name, min, max, default, unit, group)         integer
+
+WF_F (out_gain,     "Output",       -24, 12, 0, "dB", 0, "mix")
+WF_B (hold,         "Hold",          false, "mix")
+WF_F (glide,        "Glide",          0, 10, 1.5f, "s", 2.0f, "mix")
+
+// ---- streams: where in the sample they read
+WF_I (streams,      "Streams",        1, 9, 5, "", "streams")
+WF_F (position,     "Position",       0, 1, 0.3f, "%", 0, "streams")
+WF_F (spread,       "Spread",         0, 1, 0.5f, "%", 0, "streams")
+
+// ---- grains
+WF_F (size,         "Grain Size",    10, 2000, 220, "ms", 250, "grain")
+WF_F (density,      "Density",     0.5f, 60, 7, "/s", 8, "grain")
+WF_F (jitter,       "Scatter",        0, 1, 0.2f, "%", 0, "grain")
+WF_F (shape,        "Edge",           0, 1, 0.3f, "%", 0, "grain")
+WF_F (pitch,        "Pitch",        -24, 24, 0, "st", 0, "grain")
+WF_F (detune,       "Detune",         0, 1, 0.1f, "%", 0, "grain")
+WF_F (octaves,      "Octaves",        0, 1, 0, "%", 0, "grain")
+WF_F (reverse,      "Reverse",        0, 1, 0, "%", 0, "grain")
+
+// ---- motion: how the streams travel through the sound
+WF_C (motion_mode,  "Motion",        "Wave|Swell|Free", 0, "motion")
+WF_B (motion_sync,  "Motion Sync",    true, "motion")
+WF_C (motion_rate,  "Motion Rate",   "1/16|1/8|1/4|1/2|1|2|4|8|16|32|64", 6, "motion")
+WF_F (motion_hz,    "Motion Speed", 0.01f, 10, 0.1f, "Hz", 0.5f, "motion")
+WF_F (motion_amt,   "Motion Amount",  0, 1, 0.5f, "%", 0, "motion")
+WF_F (drift,        "Drift",          0, 1, 0.2f, "%", 0, "motion")
+
+// ---- coupling: how the streams follow and react to each other
+WF_F (couple,       "Follow",         0, 1, 0.3f, "%", 0, "couple")
+WF_F (react,        "React",          0, 1, 0, "%", 0, "couple")
+
+// ---- burst
+WF_B (burst_on,     "Burst On",       false, "burst")
+WF_B (burst_sync,   "Burst Sync",     true, "burst")
+WF_C (burst_div,    "Burst Rate",    "@div", 7, "burst")
+WF_F (burst_hz,     "Burst Speed",  0.1f, 20, 2, "Hz", 3, "burst")
+WF_F (burst_len,    "Burst Length", 0.05f, 1, 0.5f, "%", 0, "burst")
+WF_F (burst_boost,  "Burst Density",  1, 8, 3, "x", 0, "burst")
+WF_F (burst_prob,   "Burst Chance",   0, 1, 1, "%", 0, "burst")
+WF_F (burst_stagger,"Burst Stagger",  0, 1, 0.5f, "%", 0, "burst")
+
+// ---- space and tone
+WF_F (width,        "Width",          0, 1, 0.8f, "%", 0, "space")
+WF_F (tone,         "Tone",          -1, 1, 0, "%", 0, "space")
+WF_F (tone_spread,  "Tone Spread",    0, 1, 0.3f, "%", 0, "space")
+WF_F (attack,       "Attack",    0.005f, 5, 0.3f, "s", 0.5f, "amp")
+WF_F (release,      "Release",    0.01f, 10, 1.5f, "s", 1.5f, "amp")
+WF_B (rev_on,       "Reverb On",      true, "space")
+WF_F (rev_mix,      "Reverb Mix",     0, 1, 0.25f, "%", 0, "space")
+WF_F (rev_decay,    "Reverb Decay", 0.3f, 12, 4, "s", 3.0f, "space")
+WF_F (rev_size,     "Reverb Size",    0, 1, 0.7f, "%", 0, "space")
+WF_B (lim_on,       "Limiter",        true, "master")
